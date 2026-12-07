@@ -1,6 +1,6 @@
 # Rota
 
-<img src="public/logo.svg" width="72" alt="Rota logo"> <img src="public/wordmark.svg" height="56" alt="Rota">
+<img src="public/icon-192.png" width="72" alt="Rota logo"> <img src="public/wordmark.svg" height="56" alt="Rota">
 
 A small mobile-first web app for our flat in Pinneberg (Dhaya, Khatri, Deepa):
 weekly chores that rotate, one-off tasks, a calendar, and a simple name + PIN login.
@@ -40,9 +40,11 @@ badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
 ## Brand
 
-"Rota" is British English for a duty roster. The logo (public/logo.svg) is three stacked, tilted
-cards with a tick; the wordmark is Caveat Bold turned into SVG paths. To regenerate the wordmark
-and the PNG app icons, run `node scripts/make-brand.mjs`. The look is a dark theme with pastel
+"Rota" is British English for a duty roster. The logo is layered cards with a tick on amber
+arcs; the source artwork is in branding/. Run `python scripts/make-icons.py` to rebuild every icon
+from it (home screen, maskable, favicon, notification badge, in-app versions and the art on the
+welcome screen). The wordmark is Caveat Bold turned into SVG paths (`node scripts/make-brand.mjs`).
+The look is a light theme with pastel
 gradient tiles (`.blob-lavender`, `.blob-pink`, `.blob-sun`, `.blob-mint` in src/index.css).
 
 ## Install on a phone (PWA)

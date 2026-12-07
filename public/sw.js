@@ -2,8 +2,8 @@
 // Pages: network first, fall back to the cached shell. Built assets and icons:
 // cache first (their file names change on every build). Supabase calls are
 // never cached, so data is always live.
-const CACHE = 'rota-v2'
-const SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/favicon.svg', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/art-welcome.svg', '/art-banner.svg']
+const CACHE = 'rota-v3'
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/brand/rota-round.webp', '/brand/rota-icon.webp', '/art-welcome.svg', '/art-banner.svg']
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -61,7 +61,7 @@ self.addEventListener('push', (e) => {
       body: msg.body,
       tag: msg.tag,
       icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      badge: '/badge-96.png',
       data: { url: msg.url || '/' },
     }),
   )

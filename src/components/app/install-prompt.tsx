@@ -75,7 +75,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
         <DrawerContent>
           <div className="mx-auto w-full max-w-md">
             <DrawerHeader className="justify-items-center text-center">
-              <Logo className="size-16 shadow-lg" />
+              <Logo className="size-16 drop-shadow-lg" />
               <DrawerTitle className="mt-3 flex items-center justify-center gap-2 text-xl">
                 <span className="font-light">Add</span> <Wordmark className="h-8" /> <span className="font-light">to your home screen</span>
               </DrawerTitle>

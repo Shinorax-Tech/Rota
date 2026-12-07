@@ -14,7 +14,7 @@ export function ScreenHeader() {
       </div>
       <div className="flex items-center gap-2 rounded-full bg-background py-1 pr-1 pl-3 ring-1 ring-border">
         <span className="max-w-28 truncate text-xs text-muted-foreground">{apartment?.name}</span>
-        <Logo className="size-8" />
+        <Logo shape="round" className="size-8" />
       </div>
     </div>
   )

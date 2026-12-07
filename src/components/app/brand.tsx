@@ -1,9 +1,17 @@
 import { cn } from '@/lib/utils'
 import { WORDMARK } from './wordmark-path'
 
-/** The app icon: three stacked, tilted layers with a tick */
-export function Logo({ className }: { className?: string }) {
-  return <img src="/logo.svg" alt="" className={cn('size-10 rounded-[22%]', className)} />
+/**
+ * The Rota icon: layered cards with a tick on amber arcs.
+ * "app" is the rounded-square app icon; "round" is the same icon cut to a circle,
+ * for pills and other fully rounded spots so the curves match.
+ */
+export function Logo({ className, shape = 'app' }: { className?: string; shape?: 'app' | 'round' }) {
+  return shape === 'round' ? (
+    <img src="/brand/rota-round.webp" alt="" className={cn('size-10 rounded-full', className)} />
+  ) : (
+    <img src="/brand/rota-icon.webp" alt="" className={cn('size-10', className)} />
+  )
 }
 
 /** Handwritten "Rota" wordmark with a yellow swoosh */
