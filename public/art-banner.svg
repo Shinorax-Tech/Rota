@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="34"/></filter>
+    <linearGradient id="front" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2236"/><stop offset="1" stop-color="#120d1a"/></linearGradient>
+  </defs>
+  <rect width="800" height="300" fill="#f7f5ff"/>
+  <g filter="url(#b)">
+    <circle cx="120" cy="90" r="120" fill="#c4b5fd"/>
+    <circle cx="420" cy="250" r="110" fill="#f9a8d4" opacity=".9"/>
+    <circle cx="700" cy="80" r="120" fill="#fde68a"/>
+    <circle cx="760" cy="290" r="90" fill="#86efac" opacity=".7"/>
+  </g>
+  <g transform="translate(400 150) scale(.62)">
+    <rect x="-150" y="-110" width="300" height="220" rx="44" fill="#FFF1B8" transform="rotate(-11)"/>
+    <rect x="-150" y="-110" width="300" height="220" rx="44" fill="#B79CFF" transform="rotate(-4)"/>
+    <g transform="rotate(4)">
+      <rect x="-150" y="-110" width="300" height="220" rx="44" fill="url(#front)" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>
+      <path d="M-100 -50 q18 -22 36 0 t36 0 t36 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"/>
+      <path d="M-100 0 h120" stroke="#fff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/>
+      <path d="M-100 40 h80" stroke="#fff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="85" cy="30" r="42" fill="#FFC94D"/>
+      <path d="M66 31 l13 13 l26 -28" fill="none" stroke="#17111f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

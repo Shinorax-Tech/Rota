@@ -1,0 +1,319 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { COLORS, newApartmentId, supabase } from '../supabase'
+import { starterChores } from '../starter'
+import { weekKeyOf } from '../rotation'
+import { emptyState, type Apartment, type Chore, type FlatState, type ItemCollection, type JoinRequest, type Member, type User } from '../types'
+
+const ME_KEY = 'flat-tasks:user'
+const INVITE_KEY = 'flat-tasks:invite'
+
+/** Pick up ?join=ABC123 from an invite link and keep it until the person is signed in */
+function captureInvite() {
+  const url = new URL(location.href)
+  const id = url.searchParams.get('join')
+  if (id) {
+    sessionStorage.setItem(INVITE_KEY, id.toUpperCase())
+    url.searchParams.delete('join')
+    history.replaceState(null, '', url)
+  }
+}
+captureInvite()
+
+export const normalizeUsername = (s: string) => s.trim().replace(/^@/, '').toLowerCase()
+
+type Ctx = {
+  /** First load finished */
+  ready: boolean
+  user?: User
+  apartment?: Apartment
+  /** My own request that is waiting for an admin */
+  myRequest?: JoinRequest & { apartment?: Apartment }
+  /** Requests to join my apartment (only filled for the admin) */
+  requests: Array<JoinRequest & { user?: User }>
+  invite: string | null
+  state: FlatState
+  me?: Member
+  isAdmin: boolean
+
+  signUp(input: { username: string; pin: string; avatarUrl: string | null }): Promise<string | null>
+  logIn(username: string, pin: string): Promise<string | null>
+  logout(): void
+  updateUser(patch: Partial<Pick<User, 'pin' | 'avatar_url' | 'display_name'>>): Promise<void>
+
+  createApartment(name: string): Promise<string | null>
+  requestJoin(apartmentId: string): Promise<string | null>
+  joinByInvite(apartmentId: string): Promise<string | null>
+  cancelRequest(): Promise<void>
+  answerRequest(req: JoinRequest, accept: boolean): Promise<void>
+  setAway(memberId: string, away: boolean): Promise<void>
+  leaveApartment(): Promise<void>
+
+  put<C extends ItemCollection>(col: C, item: FlatState[C][number]): Promise<void>
+  remove(col: ItemCollection, id: string): Promise<void>
+}
+
+const FlatContext = createContext<Ctx | null>(null)
+
+export function FlatProvider({ children }: { children: ReactNode }) {
+  const [userId, setUserId] = useState<string | null>(() => localStorage.getItem(ME_KEY))
+  const [ready, setReady] = useState(false)
+  const [user, setUser] = useState<User>()
+  const [apartment, setApartment] = useState<Apartment>()
+  const [myRequest, setMyRequest] = useState<Ctx['myRequest']>()
+  const [requests, setRequests] = useState<Ctx['requests']>([])
+  const [state, setState] = useState<FlatState>(emptyState)
+  const [invite, setInvite] = useState<string | null>(() => sessionStorage.getItem(INVITE_KEY))
+
+  const load = useCallback(async () => {
+    if (!userId) {
+      setUser(undefined)
+      setApartment(undefined)
+      setReady(true)
+      return
+    }
+    const { data: u } = await supabase.from('users').select('*').eq('id', userId).maybeSingle()
+    if (!u) {
+      localStorage.removeItem(ME_KEY)
+      setUserId(null)
+      setReady(true)
+      return
+    }
+    setUser(u)
+
+    const { data: membership } = await supabase.from('apartment_members').select('apartment_id').eq('user_id', userId).limit(1).maybeSingle()
+    if (!membership) {
+      setApartment(undefined)
+      const { data: req } = await supabase
+        .from('join_requests')
+        .select('*, apartment:apartments(*)')
+        .eq('user_id', userId)
+        .neq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      setMyRequest(req ?? undefined)
+      setReady(true)
+      return
+    }
+    setMyRequest(undefined)
+    const aptId = membership.apartment_id
+    const [apt, members, items, reqs] = await Promise.all([
+      supabase.from('apartments').select('*').eq('id', aptId).single(),
+      supabase.from('apartment_members').select('role, away, user:users(id, username, display_name, avatar_url, color)').eq('apartment_id', aptId).order('joined_at'),
+      supabase.from('flat_items').select('col, data').eq('flat', aptId),
+      supabase.from('join_requests').select('*, user:users(id, username, display_name, avatar_url, color)').eq('apartment_id', aptId).eq('status', 'pending').order('created_at'),
+    ])
+    setApartment(apt.data ?? undefined)
+    const next = emptyState()
+    next.members = (members.data ?? []).map((m) => {
+      const mu = m.user as unknown as User
+      return { id: mu.id, name: mu.display_name, username: mu.username, avatarUrl: mu.avatar_url, color: mu.color, away: m.away, role: m.role }
+    })
+    for (const r of items.data ?? []) (next[r.col as ItemCollection] as unknown[]).push(r.data)
+    setState(next)
+    setRequests((reqs.data ?? []) as Ctx['requests'])
+    setReady(true)
+  }, [userId])
+
+  // Reload on any change in the database, batched
+  const timer = useRef<number>(undefined)
+  const reloadSoon = useCallback(() => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => void load(), 250)
+  }, [load])
+
+  useEffect(() => {
+    void load()
+    if (!userId) return
+    const ch = supabase
+      .channel(`flat-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'flat_items' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'apartment_members' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'join_requests' }, reloadSoon)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users' }, reloadSoon)
+      .subscribe()
+    const onVisible = () => document.visibilityState === 'visible' && reloadSoon()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      void supabase.removeChannel(ch)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [userId, load, reloadSoon])
+
+  const setLoggedIn = (id: string) => {
+    localStorage.setItem(ME_KEY, id)
+    setReady(false)
+    setUserId(id)
+  }
+
+  /** Adds a person to the apartment and to every chore's rotation */
+  const addMember = async (aptId: string, uid: string, role: 'admin' | 'member' = 'member') => {
+    const { error } = await supabase.from('apartment_members').upsert({ apartment_id: aptId, user_id: uid, role }, { ignoreDuplicates: true })
+    if (error) return error.message
+    const { data } = await supabase.from('flat_items').select('id, data').eq('flat', aptId).eq('col', 'chores')
+    // Add the newcomer, then spread the chores out so people don't all have the same week:
+    // chore i starts with person i, counted from this week
+    const thisWeek = weekKeyOf(new Date())
+    const updates = (data ?? [])
+      .map((r) => r.data as Chore)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .filter((c) => !c.rotation.includes(uid))
+      .map((c, i) => {
+        const r = [...c.rotation, uid]
+        const k = i % r.length
+        return { flat: aptId, col: 'chores', id: c.id, data: { ...c, rotation: [...r.slice(k), ...r.slice(0, k)], anchorWeek: thisWeek } }
+      })
+    if (updates.length) await supabase.from('flat_items').upsert(updates)
+    return null
+  }
+
+  const clearInvite = () => {
+    sessionStorage.removeItem(INVITE_KEY)
+    setInvite(null)
+  }
+
+  const me = state.members.find((m) => m.id === user?.id)
+
+  const value: Ctx = {
+    ready,
+    user,
+    apartment,
+    myRequest,
+    requests,
+    invite,
+    state,
+    me,
+    isAdmin: !!apartment && apartment.admin_id === user?.id,
+
+    async signUp({ username, pin, avatarUrl }) {
+      const name = normalizeUsername(username)
+      if (!/^[a-z0-9_.]{2,24}$/.test(name)) return 'Use 2–24 letters, numbers, dots or underscores.'
+      if (!/^\d{4}$/.test(pin)) return 'Your PIN needs exactly 4 digits.'
+      const { count } = await supabase.from('users').select('id', { count: 'exact', head: true })
+      const { data, error } = await supabase
+        .from('users')
+        .insert({
+          username: name,
+          display_name: username.trim().replace(/^@/, ''),
+          pin,
+          avatar_url: avatarUrl,
+          color: COLORS[(count ?? 0) % COLORS.length],
+        })
+        .select()
+        .single()
+      if (error) return error.code === '23505' ? `@${name} is taken. Try another name or log in.` : error.message
+      setLoggedIn(data.id)
+      return null
+    },
+
+    async logIn(username, pin) {
+      const name = normalizeUsername(username)
+      const { data } = await supabase.from('users').select('id, pin').eq('username', name).maybeSingle()
+      if (!data) return `There’s no account called @${name}.`
+      if (data.pin !== pin) return 'That PIN doesn’t match. Try again.'
+      setLoggedIn(data.id)
+      return null
+    },
+
+    logout() {
+      localStorage.removeItem(ME_KEY)
+      setUserId(null)
+      setState(emptyState())
+    },
+
+    async updateUser(patch) {
+      if (!user) return
+      await supabase.from('users').update(patch).eq('id', user.id)
+      await load()
+    },
+
+    async createApartment(name) {
+      if (!user) return 'Not signed in'
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const id = newApartmentId()
+        const { error } = await supabase.from('apartments').insert({ id, name: name.trim(), admin_id: user.id })
+        if (error?.code === '23505') continue
+        if (error) return error.message
+        await supabase.from('apartment_members').insert({ apartment_id: id, user_id: user.id, role: 'admin' })
+        await supabase.from('flat_items').insert(starterChores(user.id).map((c) => ({ flat: id, col: 'chores', id: c.id, data: c })))
+        clearInvite()
+        await load()
+        return null
+      }
+      return 'Could not create an apartment ID. Try again.'
+    },
+
+    async requestJoin(raw) {
+      if (!user) return 'Not signed in'
+      const id = raw.trim().toUpperCase()
+      const { data: apt } = await supabase.from('apartments').select('*').eq('id', id).maybeSingle()
+      if (!apt) return `No apartment with the ID ${id}.`
+      const { error } = await supabase
+        .from('join_requests')
+        .upsert({ apartment_id: id, user_id: user.id, status: 'pending', created_at: new Date().toISOString() }, { onConflict: 'apartment_id,user_id' })
+      if (error) return error.message
+      await load()
+      return null
+    },
+
+    async joinByInvite(raw) {
+      if (!user) return 'Not signed in'
+      const id = raw.trim().toUpperCase()
+      const { data: apt } = await supabase.from('apartments').select('id').eq('id', id).maybeSingle()
+      clearInvite()
+      if (!apt) return `The invite link points to an apartment that doesn’t exist (${id}).`
+      const err = await addMember(id, user.id)
+      if (err) return err
+      await supabase.from('join_requests').delete().eq('user_id', user.id)
+      await load()
+      return null
+    },
+
+    async cancelRequest() {
+      if (!myRequest) return
+      await supabase.from('join_requests').delete().eq('id', myRequest.id)
+      await load()
+    },
+
+    async answerRequest(req, accept) {
+      if (accept) await addMember(req.apartment_id, req.user_id)
+      await supabase.from('join_requests').update({ status: accept ? 'approved' : 'declined' }).eq('id', req.id)
+      await load()
+    },
+
+    async setAway(memberId, away) {
+      if (!apartment) return
+      setState((s) => ({ ...s, members: s.members.map((m) => (m.id === memberId ? { ...m, away } : m)) }))
+      await supabase.from('apartment_members').update({ away }).match({ apartment_id: apartment.id, user_id: memberId })
+    },
+
+    async leaveApartment() {
+      if (!apartment || !user) return
+      await supabase.from('apartment_members').delete().match({ apartment_id: apartment.id, user_id: user.id })
+      await load()
+    },
+
+    async put(col, item) {
+      if (!apartment) return
+      // optimistic
+      setState((s) => ({ ...s, [col]: [...(s[col] as Array<{ id: string }>).filter((x) => x.id !== item.id), item] }))
+      const { error } = await supabase.from('flat_items').upsert({ flat: apartment.id, col, id: item.id, data: item, updated_at: new Date().toISOString() })
+      if (error) console.error('Save failed', error)
+    },
+
+    async remove(col, id) {
+      if (!apartment) return
+      setState((s) => ({ ...s, [col]: (s[col] as Array<{ id: string }>).filter((x) => x.id !== id) }))
+      await supabase.from('flat_items').delete().match({ flat: apartment.id, col, id })
+    },
+  }
+
+  return <FlatContext.Provider value={value}>{children}</FlatContext.Provider>
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useFlat() {
+  const ctx = useContext(FlatContext)
+  if (!ctx) throw new Error('useFlat outside FlatProvider')
+  return ctx
+}

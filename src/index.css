@@ -1,0 +1,202 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *):not(:is(.light, .light *)));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Geist Variable', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    --color-success: var(--success);
+    --color-error: var(--error);
+    --color-dark: var(--dark);
+}
+
+:root, .light {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: #1c1626; /* logo ink */
+    --primary-foreground: #ffffff;
+    --secondary: #f3efff;
+    --secondary-foreground: #3b2a7a;
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: #f3efff;
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: #b79cff; /* logo lavender */
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+    --success: #13deb9;
+    --error: #ef4444;
+    --dark: #1c2536;
+    --brand-amber: #ffc94d;
+    --brand-amber-deep: #f28c0f;
+    --brand-lavender: #b79cff;
+}
+
+.dark {
+    /* Rota dark theme: near-black with a deep purple tint, lavender accent */
+    --background: #0d0a14;
+    --foreground: #f4f1fa;
+    --card: #19131f;
+    --card-foreground: #f4f1fa;
+    --popover: #1d1626;
+    --popover-foreground: #f4f1fa;
+    --primary: #c4b5fd;
+    --primary-foreground: #150f1f;
+    --secondary: #261d31;
+    --secondary-foreground: #f4f1fa;
+    --muted: #221a2c;
+    --muted-foreground: #a69cb6;
+    --accent: #2a2136;
+    --accent-foreground: #f4f1fa;
+    --destructive: #fb7185;
+    --border: rgb(255 255 255 / 8%);
+    --input: rgb(255 255 255 / 12%);
+    --ring: #c4b5fd;
+    --chart-1: #c4b5fd;
+    --chart-2: #f9a8d4;
+    --chart-3: #fde68a;
+    --chart-4: #a7f3d0;
+    --chart-5: #fdba74;
+    --sidebar: #19131f;
+    --sidebar-foreground: #f4f1fa;
+    --sidebar-primary: #c4b5fd;
+    --sidebar-primary-foreground: #150f1f;
+    --sidebar-accent: #261d31;
+    --sidebar-accent-foreground: #f4f1fa;
+    --sidebar-border: rgb(255 255 255 / 8%);
+    --sidebar-ring: #c4b5fd;
+    --success: #6ee7b7;
+    --error: #fb7185;
+    --dark: #0d0a14;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground antialiased;
+    min-height: 100svh;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+
+/* ─── Rota pastel "blob" surfaces ───────────────────────────────────────── */
+@layer components {
+  .blob {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #17111f;
+  }
+  .blob::before,
+  .blob::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    border-radius: 9999px;
+    filter: blur(2px);
+  }
+  .blob::before { width: 85%; aspect-ratio: 1; right: -30%; top: -35%; }
+  .blob::after { width: 70%; aspect-ratio: 1; left: -25%; bottom: -45%; }
+
+  .blob-lavender { background: linear-gradient(140deg, #ddd2ff, #b7a2ff); }
+  .blob-lavender::before { background: radial-gradient(circle at 35% 35%, #f0abfc, #8b5cf6 70%); }
+  .blob-lavender::after { background: radial-gradient(circle, #a5b4fc, transparent 70%); }
+
+  .blob-pink { background: linear-gradient(140deg, #ffd6ea, #f9a8d4); }
+  .blob-pink::before { background: radial-gradient(circle at 35% 35%, #fecdd3, #ec4899 75%); }
+  .blob-pink::after { background: radial-gradient(circle, #f0abfc, transparent 70%); }
+
+  .blob-sun { background: linear-gradient(140deg, #fff3c4, #fcd34d); }
+  .blob-sun::before { background: radial-gradient(circle at 35% 35%, #fff7d6, #f59e0b 75%); }
+  .blob-sun::after { background: radial-gradient(circle, #fdba74, transparent 70%); }
+
+  .blob-mint { background: linear-gradient(140deg, #d5fbea, #8ee6c7); }
+  .blob-mint::before { background: radial-gradient(circle at 35% 35%, #ccfbf1, #14b8a6 75%); }
+  .blob-mint::after { background: radial-gradient(circle, #93c5fd, transparent 70%); }
+
+  /* Frosted panel (bottom nav) */
+  .glass {
+    background: rgb(255 255 255 / 0.85);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+}
+
+
+/* ─── iPhone / home-screen polish (unlayered so it wins over utilities) ── */
+/* iOS Safari zooms into any field under 16px when it gets focus */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(16px, 1em); }
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  overscroll-behavior-y: none;
+}

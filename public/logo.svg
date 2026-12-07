@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC94D"/>
+      <stop offset="1" stop-color="#F28C0F"/>
+    </linearGradient>
+    <radialGradient id="gloss" cx="0.3" cy="0.12" r="0.75">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#231a33"/>
+      <stop offset="1" stop-color="#0b0812"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#7a3d00" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#gloss)"/>
+  <rect x="0.5" y="0.5" width="511" height="511" rx="115.5" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+  <!-- three stacked, tilted layers -->
+  <g filter="url(#shadow)">
+    <rect x="112" y="104" width="300" height="200" rx="58" fill="#FFF1B8" transform="rotate(-11 262 204)"/>
+    <rect x="100" y="160" width="312" height="200" rx="58" fill="#B79CFF" transform="rotate(-4 256 260)"/>
+    <rect x="92" y="224" width="328" height="196" rx="60" fill="url(#front)" transform="rotate(4 256 322)"/>
+  </g>
+  <!-- handwritten squiggle and a bold tick on the front layer -->
+  <g transform="rotate(4 256 322)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M262 286 c 14 -22 26 -22 34 -4 s 20 18 32 -2 s 22 -14 34 4" stroke="#fff" stroke-opacity="0.55" stroke-width="12"/>
+    <path d="M262 340 h 92" stroke="#fff" stroke-opacity="0.3" stroke-width="12"/>
+    <path d="M140 344 l 34 34 l 62 -74" stroke="#fff" stroke-width="30"/>
+  </g>
+</svg>

@@ -1,0 +1,56 @@
+# Rota
+
+<img src="public/logo.svg" width="72" alt="Rota logo"> <img src="public/wordmark.svg" height="56" alt="Rota">
+
+A small mobile-first web app for our flat in Pinneberg (Dhaya, Khatri, Deepa):
+weekly chores that rotate, one-off tasks, a calendar, and a simple name + PIN login.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+The app needs Supabase. Put the project URL and publishable (anon) key in `.env.local`
+(see `.env.example`), and run [`supabase/schema.sql`](supabase/schema.sql) once in the Supabase SQL Editor.
+
+## Accounts and apartments
+
+- Accounts are a @username, a 4-digit PIN and an optional photo (Supabase Storage, `avatars` bucket).
+  There is no real security by design.
+- Whoever creates an apartment is its admin and gets a 6-character apartment ID.
+- **Invite link** (`?join=ID`, from the House tab): opens the app and joins straight away.
+- **Apartment ID**: someone types it in and the admin gets a join request to accept or decline.
+
+## How the rotation works
+
+- Each weekly chore has its own order of people. The top person has it this week,
+  and it moves one step down the list every Monday.
+- Untick someone on a chore to leave them out of it.
+- Switch someone to **Away** on the House tab and every chore rotates between the people at home.
+- When someone joins, they're added to every chore and the chores are spread so people get different ones each week.
+
+## UI components
+
+Every UI component comes from [21st.dev](https://21st.dev):
+Meniscus Liquid Bottom Navigation Bar (Code and Chill), Onboarding Welcome Screen, Onboarding Form,
+Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), and the shadcn/ui button, input, label, card, checkbox, switch,
+badge, avatar, select, drawer, textarea and separator from the 21st registry.
+
+## Brand
+
+"Rota" is British English for a duty roster. The logo (public/logo.svg) is three stacked, tilted
+cards with a tick; the wordmark is Caveat Bold turned into SVG paths. To regenerate the wordmark
+and the PNG app icons, run `node scripts/make-brand.mjs`. The look is a dark theme with pastel
+gradient tiles (`.blob-lavender`, `.blob-pink`, `.blob-sun`, `.blob-mint` in src/index.css).
+
+## Install on a phone (PWA)
+
+Rota is a Progressive Web App. Once it's hosted on an https address:
+- **iPhone:** open it in Safari, tap Share, then **Add to Home Screen**. It opens full screen like an app.
+- **Android:** open it in Chrome and tap **Install app** (or menu, then Add to Home screen).
+
+`public/manifest.webmanifest` holds the name, icons and colours; `public/sw.js` caches the app shell so it
+opens without a connection (Supabase data is always fetched live). The service worker only runs in
+production builds (`npm run build`, then `npm run preview` to try it locally).

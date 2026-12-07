@@ -1,0 +1,198 @@
+import { useRef, useState } from 'react'
+import { Check, Copy, LogOut, Share2, X } from 'lucide-react'
+import { MemberAvatar } from '@/components/app/member-avatar'
+import { Headline, ScreenHeader } from '@/components/app/screen-header'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { MessageLoading } from '@/components/ui/message-loading'
+import { Switch } from '@/components/ui/switch'
+import { useFlat } from '@/lib/store'
+import { uploadAvatar } from '@/lib/supabase'
+
+export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
+
+export function HouseScreen() {
+  const { state, me, user, apartment, isAdmin, requests, answerRequest, setAway, updateUser, logout } = useFlat()
+  const [pin, setPin] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [copied, setCopied] = useState<'id' | 'link' | null>(null)
+  const [answering, setAnswering] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  if (!apartment || !user) return <></>
+
+  const copy = async (what: 'id' | 'link') => {
+    await navigator.clipboard.writeText(what === 'id' ? apartment.id : inviteLink(apartment.id))
+    setCopied(what)
+    setTimeout(() => setCopied(null), 1500)
+  }
+  const share = async () => {
+    const data = { title: apartment.name, text: `Join ${apartment.name} on Rota`, url: inviteLink(apartment.id) }
+    if (navigator.share) await navigator.share(data).catch(() => {})
+    else await copy('link')
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <ScreenHeader />
+      <Headline light="Your home," bold={apartment.name} />
+
+      {isAdmin && requests.length > 0 && (
+        <Card className="border-[#f9a8d4]/40">
+          <CardHeader>
+            <CardTitle className="text-base">Join requests</CardTitle>
+            <CardDescription>These people asked to join using the apartment ID.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col divide-y pt-0">
+            {requests.map((r) => (
+              <div key={r.id} className="flex items-center gap-3 py-3">
+                <MemberAvatar member={r.user && { name: r.user.display_name, color: r.user.color, avatarUrl: r.user.avatar_url }} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{r.user?.display_name}</p>
+                  <p className="truncate text-sm text-muted-foreground">@{r.user?.username}</p>
+                </div>
+                {answering === r.id ? (
+                  <MessageLoading />
+                ) : (
+                  <>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      aria-label={`Decline ${r.user?.display_name}`}
+                      onClick={async () => {
+                        setAnswering(r.id)
+                        await answerRequest(r, false)
+                        setAnswering(null)
+                      }}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      aria-label={`Accept ${r.user?.display_name}`}
+                      onClick={async () => {
+                        setAnswering(r.id)
+                        await answerRequest(r, true)
+                        setAnswering(null)
+                      }}
+                    >
+                      <Check className="size-4" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="blob blob-lavender rounded-[1.75rem] p-5">
+        <span className="rounded-full bg-white/60 px-2.5 py-1 text-[11px] font-semibold">Invite flatmates</span>
+        <button onClick={() => void copy('id')} className="mt-4 flex w-full items-center justify-between text-left">
+          <span>
+            <span className="block text-xs opacity-70">Apartment ID</span>
+            <span className="font-mono text-3xl font-semibold tracking-[0.2em]">{apartment.id}</span>
+          </span>
+          <span className="grid size-11 place-items-center rounded-full bg-white/70">
+            {copied === 'id' ? <Check className="size-5" /> : <Copy className="size-5" />}
+          </span>
+        </button>
+        <p className="mt-3 text-sm opacity-70">
+          The link lets them straight in. With just the ID, they send a request {isAdmin ? 'you' : 'the admin'} can accept.
+        </p>
+        <Button size="lg" className="mt-4 h-12 w-full bg-[#17111f] text-white hover:bg-[#17111f]/90" onClick={() => void share()}>
+          <Share2 className="mr-2 size-4" /> {copied === 'link' ? 'Link copied' : 'Share invite link'}
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Who’s home</CardTitle>
+          <CardDescription>Switch someone to Away and the weekly chores rotate between the rest.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col divide-y pt-0">
+          {state.members.map((m) => (
+            <div key={m.id} className="flex items-center gap-3 py-3">
+              <MemberAvatar member={m} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {m.name} {m.id === me?.id && <span className="text-sm font-normal text-muted-foreground">(you)</span>}
+                </p>
+                <p className="text-sm text-muted-foreground">{m.away ? 'Away' : 'Home'}</p>
+              </div>
+              {m.role === 'admin' && <Badge variant="secondary">Admin</Badge>}
+              <Switch checked={!m.away} aria-label={`${m.name} is home`} onCheckedChange={(home) => void setAway(m.id, !home)} />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Your profile</CardTitle>
+          <CardDescription>@{user.username}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5 pt-0">
+          <div className="flex items-center gap-3">
+            <MemberAvatar member={me} className="size-14" />
+            <input
+              ref={file}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                if (!f) return
+                setUploading(true)
+                try {
+                  await updateUser({ avatar_url: await uploadAvatar(f) })
+                } finally {
+                  setUploading(false)
+                }
+              }}
+            />
+            <Button variant="outline" onClick={() => file.current?.click()} disabled={uploading}>
+              {uploading ? <MessageLoading /> : 'Change photo'}
+            </Button>
+          </div>
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (pin.length !== 4) return
+              void updateUser({ pin })
+              setPin('')
+              setSaved(true)
+            }}
+          >
+            <div className="flex flex-1 flex-col gap-2">
+              <Label htmlFor="new-pin">New PIN</Label>
+              <Input
+                id="new-pin"
+                inputMode="numeric"
+                maxLength={4}
+                value={pin}
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  setSaved(false)
+                }}
+                className="h-12 text-center text-lg tracking-[0.5em]"
+                placeholder="••••"
+              />
+            </div>
+            <Button type="submit" size="lg" className="h-12" disabled={pin.length !== 4}>
+              {saved ? 'Saved' : 'Save'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Button variant="outline" size="lg" onClick={logout}>
+        <LogOut className="mr-2 size-4" /> Log out
+      </Button>
+    </div>
+  )
+}
