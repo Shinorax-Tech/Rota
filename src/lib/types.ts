@@ -61,13 +61,72 @@ export type OneOffTask = {
   createdAt: number
 }
 
+/** "Can you take my chore this week?" id = `${choreId}_${weekKey}_${from}` */
+export type Swap = {
+  id: string
+  choreId: string
+  choreTitle: string
+  weekKey: string
+  from: string
+  to: string
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled'
+  createdAt: number
+  answeredAt?: number
+}
+
+/** One person's emoji on one feed event. id = `${targetId}_${userId}_${emoji}` */
+export type ReactionItem = { id: string; targetId: string; userId: string; emoji: string; at: number }
+
+export type ShoppingItem = {
+  id: string
+  label: string
+  addedBy: string
+  addedAt: number
+  done: boolean
+  doneBy?: string
+  doneAt?: number
+}
+
+/** Money: amounts in cents. A normal expense is split evenly; a settle-up is one person paying another back. */
+export type Expense = {
+  id: string
+  kind: 'expense' | 'settle'
+  title: string
+  amount: number
+  paidBy: string
+  /** expense: who shares it (paidBy included if they share). settle: [the person paid back] */
+  split: string[]
+  at: number
+}
+
+/** Notification choices per person. id = user id */
+export type NotifyPrefs = { id: string; master: boolean; chores: boolean; swaps: boolean; joins: boolean }
+
 export type FlatState = {
   members: Member[]
   chores: Chore[]
   completions: Completion[]
   tasks: OneOffTask[]
+  swaps: Swap[]
+  reactions: ReactionItem[]
+  shopping: ShoppingItem[]
+  expenses: Expense[]
+  prefs: NotifyPrefs[]
 }
 
-export type ItemCollection = 'chores' | 'completions' | 'tasks'
+export type CoreCollection = 'chores' | 'completions' | 'tasks'
+export type ExtraCollection = 'swaps' | 'reactions' | 'shopping' | 'expenses' | 'prefs'
+export type ItemCollection = CoreCollection | ExtraCollection
+export const EXTRA_COLS: ExtraCollection[] = ['swaps', 'reactions', 'shopping', 'expenses', 'prefs']
 
-export const emptyState = (): FlatState => ({ members: [], chores: [], completions: [], tasks: [] })
+export const emptyState = (): FlatState => ({
+  members: [],
+  chores: [],
+  completions: [],
+  tasks: [],
+  swaps: [],
+  reactions: [],
+  shopping: [],
+  expenses: [],
+  prefs: [],
+})

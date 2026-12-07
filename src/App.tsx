@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarDays, Home, ListChecks, Repeat, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Home, ListChecks, Repeat, Users, type LucideIcon } from 'lucide-react'
 import MeniscusTabBar from '@/components/meniscus-liquid-tab-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
 import { FlatProvider, useFlat } from '@/lib/store'
@@ -7,6 +7,7 @@ import { CalendarScreen } from '@/screens/calendar'
 import { ChoresScreen } from '@/screens/chores'
 import { HouseScreen } from '@/screens/house'
 import { FullPageLoading, NoApartment, SignedOut } from '@/screens/onboarding'
+import { TogetherScreen } from '@/screens/together'
 import { WeekScreen } from '@/screens/week'
 
 type Tab = { label: string; icon: LucideIcon; accent: string; screen: (p: { goTo: (i: number) => void }) => React.JSX.Element }
@@ -16,7 +17,8 @@ const tabs: Tab[] = [
   { label: 'This week', icon: ListChecks, accent: '#ffc94d', screen: WeekScreen },
   { label: 'Calendar', icon: CalendarDays, accent: '#b79cff', screen: CalendarScreen },
   { label: 'Chores', icon: Repeat, accent: '#ffc94d', screen: ChoresScreen },
-  { label: 'House', icon: Home, accent: '#b79cff', screen: HouseScreen },
+  { label: 'Together', icon: Users, accent: '#b79cff', screen: TogetherScreen },
+  { label: 'House', icon: Home, accent: '#ffc94d', screen: HouseScreen },
 ]
 
 const navItems = tabs.map(({ label, icon: Icon, accent }) => ({
@@ -28,7 +30,13 @@ const navItems = tabs.map(({ label, icon: Icon, accent }) => ({
 
 function Shell() {
   const { ready, user, apartment, me } = useFlat()
-  const [tab, setTab] = useState(0)
+  // A notification can open a tab directly, e.g. /?tab=house
+  const [tab, setTab] = useState(() => {
+    const want = new URLSearchParams(location.search).get('tab')
+    const i = tabs.findIndex((t) => t.label.toLowerCase() === want)
+    if (want) history.replaceState(null, '', location.pathname)
+    return Math.max(0, i)
+  })
   if (!ready) return <FullPageLoading />
   if (!user) return <SignedOut />
   if (!apartment) return <NoApartment />

@@ -3,6 +3,7 @@ import { Check, Copy, Download, LogOut, Share2, ShieldCheck, X } from 'lucide-re
 import { AvatarUpload } from '@/components/avatar-upload'
 import { useInstall } from '@/components/app/install-prompt'
 import { MemberAvatar } from '@/components/app/member-avatar'
+import { NotificationSettings } from '@/components/app/reminders'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -154,6 +155,8 @@ export function HouseScreen() {
           )}
         </CardContent>
       </Card>
+
+      <NotificationSettings />
 
       <Card>
         <CardHeader>

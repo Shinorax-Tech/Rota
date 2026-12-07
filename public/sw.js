@@ -2,7 +2,7 @@
 // Pages: network first, fall back to the cached shell. Built assets and icons:
 // cache first (their file names change on every build). Supabase calls are
 // never cached, so data is always live.
-const CACHE = 'rota-v1'
+const CACHE = 'rota-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/favicon.svg', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/art-welcome.svg', '/art-banner.svg']
 
 self.addEventListener('install', (e) => {
@@ -45,5 +45,37 @@ self.addEventListener('fetch', (e) => {
           return res
         }),
     ),
+  )
+})
+
+// Push reminders: show the notification the Rota push sender sent
+self.addEventListener('push', (e) => {
+  let msg = { title: 'Rota', body: '', tag: 'rota', url: '/' }
+  try {
+    msg = { ...msg, ...e.data.json() }
+  } catch {
+    if (e.data) msg.body = e.data.text()
+  }
+  e.waitUntil(
+    self.registration.showNotification(msg.title, {
+      body: msg.body,
+      tag: msg.tag,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { url: msg.url || '/' },
+    }),
+  )
+})
+
+// Tapping a notification opens Rota (or brings the open tab forward)
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const url = new URL(e.notification.data?.url || '/', self.location.origin).href
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => new URL(c.url).origin === self.location.origin)
+      if (open) return open.focus().then((c) => c && 'navigate' in c ? c.navigate(url) : c)
+      return self.clients.openWindow(url)
+    }),
   )
 })

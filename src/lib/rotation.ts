@@ -6,7 +6,7 @@ import {
   parseISO,
   startOfISOWeek,
 } from 'date-fns'
-import type { Chore, Completion, FlatState, Member, OneOffTask } from './types'
+import type { Chore, Completion, FlatState, Member, OneOffTask, Swap } from './types'
 
 export const dayKey = (d: Date) => format(d, 'yyyy-MM-dd')
 export const weekKeyOf = (d: Date) => dayKey(startOfISOWeek(d))
@@ -29,6 +29,11 @@ export function assigneeFor(chore: Chore, members: Member[], weekStart: Date): s
   return order[((n % order.length) + order.length) % order.length]
 }
 
+/** A swap that moved this chore from its rota person to someone else this week */
+export function acceptedSwap(state: Pick<FlatState, 'swaps'>, choreId: string, weekKey: string, rotaPerson?: string) {
+  return state.swaps.find((s) => s.choreId === choreId && s.weekKey === weekKey && s.status === 'accepted' && s.from === rotaPerson)
+}
+
 export type WeekItem =
   | {
       kind: 'chore'
@@ -36,6 +41,9 @@ export type WeekItem =
       chore: Chore
       date: Date
       assignee?: string
+      /** Who the rota gave it to, when a swap moved it to someone else */
+      rotaAssignee?: string
+      swap?: Swap
       completion?: Completion
     }
   | { kind: 'task'; key: string; task: OneOffTask; date: Date; assignee: string }
@@ -44,14 +52,20 @@ export type WeekItem =
 export function itemsForWeek(state: FlatState, weekStart: Date): WeekItem[] {
   const wk = dayKey(weekStart)
   const end = addDays(weekStart, 6)
-  const chores: WeekItem[] = state.chores.map((chore) => ({
-    kind: 'chore',
-    key: `${chore.id}_${wk}`,
-    chore,
-    date: addDays(weekStart, chore.dueWeekday - 1),
-    assignee: assigneeFor(chore, state.members, weekStart),
-    completion: state.completions.find((c) => c.id === `${chore.id}_${wk}`),
-  }))
+  const chores: WeekItem[] = state.chores.map((chore) => {
+    const rota = assigneeFor(chore, state.members, weekStart)
+    const swap = acceptedSwap(state, chore.id, wk, rota)
+    return {
+      kind: 'chore',
+      key: `${chore.id}_${wk}`,
+      chore,
+      date: addDays(weekStart, chore.dueWeekday - 1),
+      assignee: swap ? swap.to : rota,
+      rotaAssignee: rota,
+      swap,
+      completion: state.completions.find((c) => c.id === `${chore.id}_${wk}`),
+    }
+  })
   const tasks: WeekItem[] = state.tasks
     .filter((t) => {
       const d = parseISO(t.date)

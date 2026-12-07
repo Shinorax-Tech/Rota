@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { COLORS, newApartmentId, supabase } from '../supabase'
 import { starterChores } from '../starter'
+import { notify } from '../push'
 import { weekKeyOf } from '../rotation'
-import { emptyState, type Apartment, type Chore, type FlatState, type ItemCollection, type JoinRequest, type Member, type User } from '../types'
+import { EXTRA_COLS, emptyState, type Apartment, type Chore, type FlatState, type ExtraCollection, type ItemCollection, type JoinRequest, type Member, type User } from '../types'
 
 const ME_KEY = 'flat-tasks:user'
 const INVITE_KEY = 'flat-tasks:invite'
@@ -18,6 +19,8 @@ function captureInvite() {
   }
 }
 captureInvite()
+
+const tableFor = (col: ItemCollection) => ((EXTRA_COLS as string[]).includes(col) ? 'flat_extras' : 'flat_items')
 
 export const normalizeUsername = (s: string) => s.trim().replace(/^@/, '').toLowerCase()
 
@@ -100,11 +103,13 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     }
     setMyRequest(undefined)
     const aptId = membership.apartment_id
-    const [apt, members, items, reqs] = await Promise.all([
+    const [apt, members, items, reqs, extras] = await Promise.all([
       supabase.from('apartments').select('*').eq('id', aptId).single(),
       supabase.from('apartment_members').select('role, away, user:users(id, username, display_name, avatar_url, color)').eq('apartment_id', aptId).order('joined_at'),
       supabase.from('flat_items').select('col, data').eq('flat', aptId),
       supabase.from('join_requests').select('*, user:users(id, username, display_name, avatar_url, color)').eq('apartment_id', aptId).eq('status', 'pending').order('created_at'),
+      // New features live in flat_extras; until that table exists this just comes back empty
+      supabase.from('flat_extras').select('col, data').eq('flat', aptId),
     ])
     setApartment(apt.data ?? undefined)
     const next = emptyState()
@@ -112,7 +117,8 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       const mu = m.user as unknown as User
       return { id: mu.id, name: mu.display_name, username: mu.username, avatarUrl: mu.avatar_url, color: mu.color, away: m.away, role: m.role }
     })
-    for (const r of items.data ?? []) (next[r.col as ItemCollection] as unknown[]).push(r.data)
+    for (const r of items.data ?? []) (next[r.col as ItemCollection] as unknown[] | undefined)?.push(r.data)
+    for (const r of extras.data ?? []) (next[r.col as ExtraCollection] as unknown[] | undefined)?.push(r.data)
     setState(next)
     setRequests((reqs.data ?? []) as Ctx['requests'])
     setReady(true)
@@ -131,6 +137,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     const ch = supabase
       .channel(`flat-${userId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'flat_items' }, reloadSoon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'flat_extras' }, reloadSoon)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'apartment_members' }, reloadSoon)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'join_requests' }, reloadSoon)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users' }, reloadSoon)
@@ -258,10 +265,13 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       const id = raw.trim().toUpperCase()
       const { data: apt } = await supabase.from('apartments').select('*').eq('id', id).maybeSingle()
       if (!apt) return `No apartment with the ID ${id}.`
-      const { error } = await supabase
+      const { data: req, error } = await supabase
         .from('join_requests')
         .upsert({ apartment_id: id, user_id: user.id, status: 'pending', created_at: new Date().toISOString() }, { onConflict: 'apartment_id,user_id' })
+        .select('id')
+        .single()
       if (error) return error.message
+      notify({ kind: 'join_request', id: req.id })
       await load()
       return null
     },
@@ -315,14 +325,15 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (!apartment) return
       // optimistic
       setState((s) => ({ ...s, [col]: [...(s[col] as Array<{ id: string }>).filter((x) => x.id !== item.id), item] }))
-      const { error } = await supabase.from('flat_items').upsert({ flat: apartment.id, col, id: item.id, data: item, updated_at: new Date().toISOString() })
+      const table = tableFor(col)
+      const { error } = await supabase.from(table).upsert({ flat: apartment.id, col, id: item.id, data: item, updated_at: new Date().toISOString() })
       if (error) console.error('Save failed', error)
     },
 
     async remove(col, id) {
       if (!apartment) return
       setState((s) => ({ ...s, [col]: (s[col] as Array<{ id: string }>).filter((x) => x.id !== id) }))
-      await supabase.from('flat_items').delete().match({ flat: apartment.id, col, id })
+      await supabase.from(tableFor(col)).delete().match({ flat: apartment.id, col, id })
     },
   }
 

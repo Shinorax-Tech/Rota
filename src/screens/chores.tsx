@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useActions } from '@/lib/actions'
-import { activeRotation, assigneeFor, WEEKDAYS, weekKeyOf } from '@/lib/rotation'
+import { acceptedSwap, activeRotation, assigneeFor, WEEKDAYS, weekKeyOf } from '@/lib/rotation'
 import { useFlat } from '@/lib/store'
 import type { Chore } from '@/lib/types'
 
@@ -43,7 +43,8 @@ export function ChoresScreen() {
 
       <div className="grid grid-cols-2 gap-3">
         {chores.map((chore, idx) => {
-          const now = assigneeFor(chore, state.members, thisWeek)
+          const rotaNow = assigneeFor(chore, state.members, thisWeek)
+          const now = acceptedSwap(state, chore.id, weekKeyOf(thisWeek), rotaNow)?.to ?? rotaNow
           const next = assigneeFor(chore, state.members, addWeeks(thisWeek, 1))
           const people = activeRotation(chore, state.members)
           return (

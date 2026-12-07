@@ -1,10 +1,12 @@
 import { useFlat } from './store'
 import { newId } from './supabase'
+import { notify } from './push'
 import { dayKey, type WeekItem } from './rotation'
-import type { Chore, OneOffTask } from './types'
+import type { Chore, Expense, OneOffTask, ReactionItem, ShoppingItem, Swap } from './types'
 
 export function useActions() {
-  const { put, remove, me } = useFlat()
+  const { put, remove, me, apartment } = useFlat()
+  const flat = apartment?.id ?? ''
   const myId = me?.id ?? ''
   return {
     async toggle(item: WeekItem, done: boolean) {
@@ -34,6 +36,45 @@ export function useActions() {
       await put('tasks', task)
     },
     deleteTask: (id: string) => remove('tasks', id),
+
+    /** Ask a flatmate to take my chore this week */
+    async askSwap(item: Extract<WeekItem, { kind: 'chore' }>, to: string) {
+      const weekKey = item.key.slice(item.chore.id.length + 1)
+      const swap: Swap = {
+        id: `${item.chore.id}_${weekKey}_${myId}`,
+        choreId: item.chore.id,
+        choreTitle: item.chore.title,
+        weekKey,
+        from: myId,
+        to,
+        status: 'pending',
+        createdAt: Date.now(),
+      }
+      await put('swaps', swap)
+      notify({ kind: 'swap', flat, id: swap.id })
+    },
+    async answerSwap(swap: Swap, accept: boolean) {
+      await put('swaps', { ...swap, status: accept ? 'accepted' : 'declined', answeredAt: Date.now() })
+      notify({ kind: 'swap', flat, id: swap.id })
+    },
+    cancelSwap: (swap: Swap) => remove('swaps', swap.id),
+
+    async toggleReaction(targetId: string, emoji: string, on: boolean) {
+      const id = `${targetId}_${myId}_${emoji}`
+      if (on) await put('reactions', { id, targetId, userId: myId, emoji, at: Date.now() } satisfies ReactionItem)
+      else await remove('reactions', id)
+    },
+
+    async addShopping(label: string) {
+      const item: ShoppingItem = { id: newId(), label: label.trim().slice(0, 60), addedBy: myId, addedAt: Date.now(), done: false }
+      await put('shopping', item)
+    },
+    toggleShopping: (item: ShoppingItem, done: boolean) =>
+      put('shopping', done ? { ...item, done, doneBy: myId, doneAt: Date.now() } : { ...item, done, doneBy: undefined, doneAt: undefined }),
+    removeShopping: (id: string) => remove('shopping', id),
+
+    addExpense: (e: Omit<Expense, 'id' | 'at'>) => put('expenses', { ...e, id: newId(), at: Date.now() }),
+    removeExpense: (id: string) => remove('expenses', id),
     saveChore: (chore: Chore) => put('chores', chore),
     deleteChore: (id: string) => remove('chores', id),
     newId,

@@ -9,7 +9,8 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// Installable PWA: register the service worker in production builds only
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Installable PWA + push reminders: register the service worker
+// (also locally, so reminders can be tested on the work branch)
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js'))
 }

@@ -4,6 +4,8 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { AddTaskDrawer } from '@/components/app/add-task-drawer'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
 import { TaskRow } from '@/components/app/task-row'
+import { SwapInbox } from '@/components/app/swap'
+import { RemindersPrompt } from '@/components/app/reminders'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -35,8 +37,10 @@ export function WeekScreen({ goTo }: { goTo?: (tab: number) => void }) {
         <Headline light="Plan" bold="ahead" />
       )}
 
+      <SwapInbox />
+
       {isAdmin && requests.length > 0 && (
-        <button onClick={() => goTo?.(3)} className="blob blob-pink flex items-center justify-between rounded-[1.75rem] px-5 py-4 text-left">
+        <button onClick={() => goTo?.(4)} className="blob blob-pink flex items-center justify-between rounded-[1.75rem] px-5 py-4 text-left">
           <span>
             <span className="block text-xs font-medium opacity-70">House</span>
             <span className="font-semibold">
@@ -118,6 +122,8 @@ export function WeekScreen({ goTo }: { goTo?: (tab: number) => void }) {
           ))}
         </CardContent>
       </Card>
+
+      <RemindersPrompt />
 
       <AddTaskDrawer defaultDate={isThisWeek ? new Date() : weekStart} />
     </div>
