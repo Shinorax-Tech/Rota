@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CalendarDays, Home, ListChecks, Repeat, Users, type LucideIcon } from 'lucide-react'
 import MeniscusTabBar from '@/components/meniscus-liquid-tab-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
@@ -32,6 +32,7 @@ const navItems = tabs.map(({ label, icon: Icon, accent }) => ({
 function Shell() {
   const { ready, user, apartment, me } = useFlat()
   // A notification can open a tab directly, e.g. /?tab=house
+  const scroller = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState(() => {
     const want = new URLSearchParams(location.search).get('tab')
     const i = tabs.findIndex((t) => t.label.toLowerCase() === want)
@@ -44,17 +45,25 @@ function Shell() {
   if (!me) return <FullPageLoading />
   const Screen = tabs[tab].screen
   return (
-    <div className="min-h-svh bg-muted/30">
-      <main className="mx-auto w-full max-w-xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))]">
-        <Screen goTo={setTab} />
-      </main>
+    // The page itself never scrolls: the content scrolls inside a full-height box and the
+    // tab bar sits at that box's bottom. iPad Safari can drop position: fixed elements
+    // into the middle of the screen; this layout doesn't depend on it.
+    <div className="relative flex h-svh flex-col overflow-hidden bg-muted/30 supports-[height:100dvh]:h-dvh">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <main className="mx-auto w-full max-w-xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))]">
+          <Screen goTo={setTab} />
+        </main>
+      </div>
       <RemindersPopup />
-      <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
         <MeniscusTabBar
           className="pointer-events-auto"
           items={navItems}
           value={tab}
-          onChange={setTab}
+          onChange={(i) => {
+            setTab(i)
+            scroller.current?.scrollTo({ top: 0 })
+          }}
           theme="light"
           height={70}
           radius={30}
