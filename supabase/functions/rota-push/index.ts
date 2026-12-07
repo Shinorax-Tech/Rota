@@ -19,9 +19,11 @@ type Msg = { title: string; body: string; tag: string; url?: string }
 let secrets: Record<string, string> | null = null
 async function loadSecrets() {
   if (secrets) return secrets
-  const { data } = await db.from('app_secrets').select('name, value')
-  secrets = Object.fromEntries((data ?? []).map((r) => [r.name, r.value]))
-  webpush.setVapidDetails('mailto:rota@example.com', secrets.vapid_public, secrets.vapid_private)
+  const { data, error } = await db.from('app_secrets').select('name, value')
+  if (error) throw error
+  const s: Record<string, string> = Object.fromEntries((data ?? []).map((r) => [r.name, r.value]))
+  webpush.setVapidDetails('mailto:rota@example.com', s.vapid_public, s.vapid_private)
+  secrets = s // only remember them once the keys are known to work
   return secrets
 }
 
