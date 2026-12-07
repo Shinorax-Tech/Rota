@@ -1,8 +1,8 @@
 // Rota service worker: makes the app installable and lets it open offline.
-// Pages: network first, fall back to the cached shell. Built assets and icons:
-// cache first (their file names change on every build). Supabase calls are
+// Pages: network first, fall back to the cached shell. Built assets:
+// cache first; icons and art: network first. Supabase calls are
 // never cached, so data is always live.
-const CACHE = 'rota-v3'
+const CACHE = 'rota-v4'
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/brand/rota-round.webp', '/brand/rota-icon.webp', '/art-welcome.svg', '/art-banner.svg']
 
 self.addEventListener('install', (e) => {
@@ -33,18 +33,36 @@ self.addEventListener('fetch', (e) => {
     return
   }
 
+  // Built files have a hash in their name, so a cached copy is always right
+  if (url.pathname.startsWith('/assets/')) {
+    e.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok) {
+              const copy = res.clone()
+              caches.open(CACHE).then((c) => c.put(req, copy))
+            }
+            return res
+          }),
+      ),
+    )
+    return
+  }
+
+  // Icons, art and the manifest keep their names, so ask the network first
+  // (a new logo shows up straight away) and only use the cache offline
   e.respondWith(
-    caches.match(req).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok && (url.pathname.startsWith('/assets/') || /\.(png|svg|webmanifest)$/.test(url.pathname))) {
-            const copy = res.clone()
-            caches.open(CACHE).then((c) => c.put(req, copy))
-          }
-          return res
-        }),
-    ),
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone()
+          caches.open(CACHE).then((c) => c.put(req, copy))
+        }
+        return res
+      })
+      .catch(() => caches.match(req)),
   )
 })
 
