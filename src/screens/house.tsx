@@ -8,9 +8,9 @@ import { Headline, ScreenHeader } from '@/components/app/screen-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MessageLoading } from '@/components/ui/message-loading'
+import { OtpInput } from '@/components/ui/otp-input'
 import { Switch } from '@/components/ui/switch'
 import { useFlat } from '@/lib/store'
 import { avatarAdapter } from '@/lib/supabase'
@@ -183,41 +183,34 @@ export function HouseScreen() {
               }
             }}
           >
-            <div className="flex items-end gap-2">
-              <div className="flex flex-1 flex-col gap-2">
+            <div className="flex flex-col items-center gap-4">
+              <div className="flex flex-col items-center gap-2">
                 <Label htmlFor="old-pin">Current PIN</Label>
-                <Input
+                <OtpInput
                   id="old-pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={4}
+                  length={4}
+                  mask
                   value={oldPin}
-                  onChange={(e) => {
-                    setOldPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  status={pinError ? 'error' : 'idle'}
+                  onValueChange={(v) => {
+                    setOldPin(v)
                     setSaved(false)
                     setPinError(false)
                   }}
-                  className="h-12 text-center text-lg tracking-[0.5em]"
-                  placeholder="••••"
                 />
               </div>
-              <div className="flex flex-1 flex-col gap-2">
-                <Label htmlFor="new-pin">New PIN</Label>
-                <Input
+              <div className="flex flex-col items-center gap-2">
+                <Label htmlFor="new-pin">New 4-digit PIN</Label>
+                <OtpInput
                   id="new-pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={4}
+                  length={4}
+                  mask
                   value={pin}
-                  onChange={(e) => {
-                    setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  onValueChange={(v) => {
+                    setPin(v)
                     setSaved(false)
                     setPinError(false)
                   }}
-                  className="h-12 text-center text-lg tracking-[0.5em]"
-                  placeholder="••••"
                 />
               </div>
             </div>

@@ -1,16 +1,18 @@
 // Based on the 21st "onboarding-form" component. Adapted for this app:
 // - optional Upload button that opens a file picker (hidden when onUploadClick is not given)
-// - optional second field (a 4-digit PIN) next to the @username input
+// - optional second field: a 4-digit PIN in four boxes (21st OTP Input), with the number pad
+// - optional hint under the first field
 // - error line, footer slot, and MessageLoading instead of a spinner
 import * as React from "react";
 import { motion, type Variants } from "framer-motion";
-import { Upload, AtSign, Lock, Home, Hash } from "lucide-react";
+import { Upload, AtSign, Home, Hash } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { MessageLoading } from "@/components/ui/message-loading";
+import { OtpInput } from "@/components/ui/otp-input";
 
 const ICONS = { at: AtSign, home: Home, hash: Hash } as const;
 
@@ -29,7 +31,9 @@ interface OnboardingFormProps {
   /** Rewrites what is typed, e.g. to upper-case an ID */
   inputFormat?: (value: string) => string;
   defaultValue?: string;
-  /** Shows a second, 4-digit PIN field */
+  /** Small line under the first field, e.g. what a username may contain */
+  inputHint?: React.ReactNode;
+  /** Shows a second, 4-digit PIN field with this label */
   pinPlaceholder?: string;
   buttonText: string;
   onUploadClick?: () => void;
@@ -56,6 +60,7 @@ const OnboardingForm = React.forwardRef<HTMLDivElement, OnboardingFormProps>(
       inputPlaceholder,
       inputIcon = "at",
       inputFormat,
+      inputHint,
       defaultValue = "",
       pinPlaceholder,
       buttonText,
@@ -162,20 +167,11 @@ const OnboardingForm = React.forwardRef<HTMLDivElement, OnboardingFormProps>(
                   required
                 />
               </div>
+              {inputHint && <p className="-mt-1 px-1 text-left text-xs text-muted-foreground">{inputHint}</p>}
               {pinPlaceholder && (
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="pin"
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    placeholder={pinPlaceholder}
-                    className="pl-9 h-12 text-base tracking-widest"
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                    required
-                  />
+                <div className="flex flex-col items-center gap-2 pt-1">
+                  <label htmlFor="pin" className="text-sm font-medium text-foreground">{pinPlaceholder}</label>
+                  <OtpInput id="pin" length={4} mask value={pin} onValueChange={setPin} />
                 </div>
               )}
               {error && <p role="alert" className="text-left text-sm text-destructive">{error}</p>}

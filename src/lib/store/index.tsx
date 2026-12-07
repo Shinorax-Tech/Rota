@@ -198,7 +198,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
 
     async signUp({ username, pin, avatarUrl }) {
       const name = normalizeUsername(username)
-      if (!/^[a-z0-9_.]{2,24}$/.test(name)) return 'Use 2–24 letters, numbers, dots or underscores.'
+      if (!/^[a-z0-9_.]{2,24}$/.test(name)) return 'Your username needs 2–24 letters or numbers (dots and underscores are fine).'
       if (!/^\d{4}$/.test(pin)) return 'Your PIN needs exactly 4 digits.'
       const { count } = await supabase.from('users').select('id', { count: 'exact', head: true })
       // The PIN is hashed and stored server-side; the app never reads it back

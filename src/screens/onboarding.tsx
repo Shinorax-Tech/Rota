@@ -123,7 +123,9 @@ function CreateAccount({ onLogin }: { onLogin: () => void }) {
         title="Create your account"
         description="Add a photo, pick a username and a 4-digit PIN."
         inputPlaceholder="username"
-        pinPlaceholder="4-digit PIN"
+        inputFormat={cleanUsername}
+        inputHint="2–24 letters or numbers. Dots and underscores are fine, no spaces."
+        pinPlaceholder="Choose a 4-digit PIN"
         buttonText="Create account"
         onUploadClick={() => file.current?.click()}
         uploadText={photo ? 'Change' : 'Upload'}
@@ -148,6 +150,9 @@ function CreateAccount({ onLogin }: { onLogin: () => void }) {
   )
 }
 
+/** Usernames are letters, numbers, dots and underscores: drop anything else as it's typed */
+const cleanUsername = (v: string) => v.replace(/^@/, '').replace(/[^A-Za-z0-9_.]/g, '').slice(0, 24)
+
 function LogIn({ onCreate }: { onCreate: () => void }) {
   const { logIn } = useFlat()
   const [busy, setBusy] = useState(false)
@@ -167,7 +172,8 @@ function LogIn({ onCreate }: { onCreate: () => void }) {
         title="Log in"
         description="Your username and 4-digit PIN."
         inputPlaceholder="username"
-        pinPlaceholder="4-digit PIN"
+        inputFormat={cleanUsername}
+        pinPlaceholder="Your 4-digit PIN"
         buttonText="Log in"
         isSubmitting={busy}
         error={error}
