@@ -74,3 +74,8 @@ select cron.schedule(
        body := '{"kind":"daily"}'::jsonb
      ) $$
 );
+
+-- 6. Let the push sender (service role) read what it needs. This project doesn't grant it by default.
+grant select on public.app_secrets, public.users, public.apartments, public.apartment_members,
+  public.join_requests, public.flat_items, public.flat_extras to service_role;
+grant select, delete on public.push_subs to service_role;
