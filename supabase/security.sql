@@ -3,7 +3,7 @@
 --   * PINs move out of the readable users table into a locked table, stored hashed (bcrypt)
 --   * sign-up, log-in and PIN change go through server functions
 --   * 5 wrong PINs lock an account for 5 minutes (stops PIN guessing)
---   * photo uploads are capped at 1 MB and images only
+--   * photo uploads must be images
 --   * chore/task rows are capped in size
 
 create extension if not exists pgcrypto with schema extensions;
@@ -92,9 +92,9 @@ alter table public.apartments add constraint apartments_name_len check (char_len
 alter table public.flat_items drop constraint if exists flat_items_data_size;
 alter table public.flat_items add constraint flat_items_data_size check (pg_column_size(data) <= 8000);
 
--- 6. Photos: 1 MB max, images only, and no overwriting someone else's photo
+-- 6. Photos: images only (no size cap), and no overwriting someone else's photo
 update storage.buckets
-  set file_size_limit = 1048576, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp']
+  set file_size_limit = null, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp']
   where id = 'avatars';
 drop policy if exists "avatars open update" on storage.objects;
 
