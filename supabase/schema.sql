@@ -1,5 +1,6 @@
 -- Flat tasks schema. Light "auth" by design: open access for the anon key.
--- Accounts are a username + 4-digit PIN checked in the app (no real security wanted).
+-- Accounts are a username + 4-digit PIN. After this file, run security.sql: it moves
+-- PINs into a locked, hashed table and adds the sign_up / log_in / set_pin functions.
 
 -- Accounts
 create table if not exists public.users (

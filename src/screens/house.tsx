@@ -16,8 +16,10 @@ import { uploadAvatar } from '@/lib/supabase'
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
 
 export function HouseScreen() {
-  const { state, me, user, apartment, isAdmin, requests, answerRequest, setAway, updateUser, logout } = useFlat()
+  const { state, me, user, apartment, isAdmin, requests, answerRequest, setAway, updateUser, changePin, logout } = useFlat()
+  const [oldPin, setOldPin] = useState('')
   const [pin, setPin] = useState('')
+  const [pinError, setPinError] = useState(false)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState<'id' | 'link' | null>(null)
   const [answering, setAnswering] = useState<string | null>(null)
@@ -161,32 +163,60 @@ export function HouseScreen() {
             </Button>
           </div>
           <form
-            className="flex items-end gap-2"
-            onSubmit={(e) => {
+            className="flex flex-col gap-2"
+            onSubmit={async (e) => {
               e.preventDefault()
-              if (pin.length !== 4) return
-              void updateUser({ pin })
-              setPin('')
-              setSaved(true)
+              if (oldPin.length !== 4 || pin.length !== 4) return
+              const ok = await changePin(oldPin, pin)
+              setPinError(!ok)
+              setSaved(ok)
+              if (ok) {
+                setOldPin('')
+                setPin('')
+              }
             }}
           >
-            <div className="flex flex-1 flex-col gap-2">
-              <Label htmlFor="new-pin">New PIN</Label>
-              <Input
-                id="new-pin"
-                inputMode="numeric"
-                maxLength={4}
-                value={pin}
-                onChange={(e) => {
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                  setSaved(false)
-                }}
-                className="h-12 text-center text-lg tracking-[0.5em]"
-                placeholder="••••"
-              />
+            <div className="flex items-end gap-2">
+              <div className="flex flex-1 flex-col gap-2">
+                <Label htmlFor="old-pin">Current PIN</Label>
+                <Input
+                  id="old-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={4}
+                  value={oldPin}
+                  onChange={(e) => {
+                    setOldPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                    setSaved(false)
+                    setPinError(false)
+                  }}
+                  className="h-12 text-center text-lg tracking-[0.5em]"
+                  placeholder="••••"
+                />
+              </div>
+              <div className="flex flex-1 flex-col gap-2">
+                <Label htmlFor="new-pin">New PIN</Label>
+                <Input
+                  id="new-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={4}
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                    setSaved(false)
+                    setPinError(false)
+                  }}
+                  className="h-12 text-center text-lg tracking-[0.5em]"
+                  placeholder="••••"
+                />
+              </div>
             </div>
-            <Button type="submit" size="lg" className="h-12" disabled={pin.length !== 4}>
-              {saved ? 'Saved' : 'Save'}
+            {pinError && <p className="text-sm text-destructive">Your current PIN doesn’t match.</p>}
+            <Button type="submit" size="lg" className="h-12" disabled={oldPin.length !== 4 || pin.length !== 4}>
+              {saved ? 'PIN changed' : 'Change PIN'}
             </Button>
           </form>
         </CardContent>

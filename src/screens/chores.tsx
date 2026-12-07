@@ -151,7 +151,7 @@ function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }
       <div className="flex flex-col gap-4 px-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="chore-title">Chore</Label>
-          <Input id="chore-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Clean the kitchen" className="h-12 text-base" />
+          <Input id="chore-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Clean the kitchen" className="h-12 text-base" />
         </div>
         <div className="flex flex-col gap-2">
           <Label>Due on</Label>

@@ -2,7 +2,6 @@ export type User = {
   id: string
   username: string
   display_name: string
-  pin: string
   avatar_url: string | null
   color: string
 }

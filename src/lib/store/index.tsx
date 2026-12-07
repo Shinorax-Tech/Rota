@@ -38,7 +38,8 @@ type Ctx = {
   signUp(input: { username: string; pin: string; avatarUrl: string | null }): Promise<string | null>
   logIn(username: string, pin: string): Promise<string | null>
   logout(): void
-  updateUser(patch: Partial<Pick<User, 'pin' | 'avatar_url' | 'display_name'>>): Promise<void>
+  updateUser(patch: Partial<Pick<User, 'avatar_url' | 'display_name'>>): Promise<void>
+  changePin(oldPin: string, newPin: string): Promise<boolean>
 
   createApartment(name: string): Promise<string | null>
   requestJoin(apartmentId: string): Promise<string | null>
@@ -190,28 +191,28 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (!/^[a-z0-9_.]{2,24}$/.test(name)) return 'Use 2–24 letters, numbers, dots or underscores.'
       if (!/^\d{4}$/.test(pin)) return 'Your PIN needs exactly 4 digits.'
       const { count } = await supabase.from('users').select('id', { count: 'exact', head: true })
-      const { data, error } = await supabase
-        .from('users')
-        .insert({
-          username: name,
-          display_name: username.trim().replace(/^@/, ''),
-          pin,
-          avatar_url: avatarUrl,
-          color: COLORS[(count ?? 0) % COLORS.length],
-        })
-        .select()
-        .single()
+      // The PIN is hashed and stored server-side; the app never reads it back
+      const { data, error } = await supabase.rpc('sign_up', {
+        p_username: name,
+        p_display_name: username.trim().replace(/^@/, '').slice(0, 40),
+        p_pin: pin,
+        p_avatar_url: avatarUrl,
+        p_color: COLORS[(count ?? 0) % COLORS.length],
+      })
       if (error) return error.code === '23505' ? `@${name} is taken. Try another name or log in.` : error.message
-      setLoggedIn(data.id)
+      setLoggedIn(data as string)
       return null
     },
 
     async logIn(username, pin) {
       const name = normalizeUsername(username)
-      const { data } = await supabase.from('users').select('id, pin').eq('username', name).maybeSingle()
-      if (!data) return `There’s no account called @${name}.`
-      if (data.pin !== pin) return 'That PIN doesn’t match. Try again.'
-      setLoggedIn(data.id)
+      const { data, error } = await supabase.rpc('log_in', { p_username: name, p_pin: pin })
+      if (error) return error.message
+      const res = data as { id?: string; error?: 'no_user' | 'bad_pin' | 'locked' }
+      if (res.error === 'no_user') return `There’s no account called @${name}.`
+      if (res.error === 'locked') return 'Too many wrong PINs. Wait 5 minutes and try again.'
+      if (!res.id) return 'That PIN doesn’t match. Try again.'
+      setLoggedIn(res.id)
       return null
     },
 
@@ -225,6 +226,12 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (!user) return
       await supabase.from('users').update(patch).eq('id', user.id)
       await load()
+    },
+
+    async changePin(oldPin, newPin) {
+      if (!user) return false
+      const { data } = await supabase.rpc('set_pin', { p_user_id: user.id, p_old_pin: oldPin, p_new_pin: newPin })
+      return data === true
     },
 
     async createApartment(name) {

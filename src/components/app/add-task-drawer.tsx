@@ -53,7 +53,7 @@ export function AddTaskDrawer({ defaultDate }: { defaultDate?: Date }) {
           >
             <div className="flex flex-col gap-2">
               <Label htmlFor="task-title">What needs doing?</Label>
-              <Input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Buy toilet paper" autoFocus className="h-12 text-base" />
+              <Input id="task-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Buy toilet paper" autoFocus className="h-12 text-base" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-2">
