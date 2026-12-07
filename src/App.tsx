@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CalendarDays, Home, ListChecks, Repeat, type LucideIcon } from 'lucide-react'
 import MeniscusTabBar from '@/components/meniscus-liquid-tab-bar'
+import { InstallProvider } from '@/components/app/install-prompt'
 import { FlatProvider, useFlat } from '@/lib/store'
 import { CalendarScreen } from '@/screens/calendar'
 import { ChoresScreen } from '@/screens/chores'
@@ -57,7 +58,9 @@ function Shell() {
 export default function App() {
   return (
     <FlatProvider>
-      <Shell />
+      <InstallProvider>
+        <Shell />
+      </InstallProvider>
     </FlatProvider>
   )
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Check, Copy, LogOut, Share2, X } from 'lucide-react'
+import { Check, Copy, Download, LogOut, Share2, X } from 'lucide-react'
+import { useInstall } from '@/components/app/install-prompt'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
 import { Badge } from '@/components/ui/badge'
@@ -22,6 +23,7 @@ export function HouseScreen() {
   const [answering, setAnswering] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const file = useRef<HTMLInputElement>(null)
+  const install = useInstall()
   if (!apartment || !user) return <></>
 
   const copy = async (what: 'id' | 'link') => {
@@ -189,6 +191,12 @@ export function HouseScreen() {
           </form>
         </CardContent>
       </Card>
+
+      {install.canInstall && (
+        <Button variant="outline" size="lg" onClick={install.open}>
+          <Download className="mr-2 size-4" /> Add Rota to your home screen
+        </Button>
+      )}
 
       <Button variant="outline" size="lg" onClick={logout}>
         <LogOut className="mr-2 size-4" /> Log out
