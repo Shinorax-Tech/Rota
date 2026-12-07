@@ -27,20 +27,18 @@ export function weeklyStreak(state: FlatState, memberId: string, now = new Date(
 }
 
 /**
- * Friendly house score out of 100: jobs done out of jobs that were due,
- * over the last four weeks. Jobs not due yet don't count against anyone.
+ * Friendly house score out of 100 for this week (starts again every Monday):
+ * jobs done out of jobs due so far. Jobs not due yet don't count against anyone.
  */
 export function houseScore(state: FlatState, now = new Date()) {
   const today = endOfDay(now)
   let due = 0
   let done = 0
-  for (let i = 0; i < 4; i++) {
-    for (const it of jobs(state, addWeeks(startOfISOWeek(now), -i))) {
-      if (!it.assignee) continue
-      if (it.date > today && !isDone(it)) continue
-      due++
-      if (isDone(it)) done++
-    }
+  for (const it of jobs(state, startOfISOWeek(now))) {
+    if (!it.assignee) continue
+    if (it.date > today && !isDone(it)) continue
+    due++
+    if (isDone(it)) done++
   }
   return due ? { score: Math.round((done / due) * 100), done, due } : null
 }

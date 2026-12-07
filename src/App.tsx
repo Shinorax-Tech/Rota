@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CalendarDays, Home, ListChecks, Repeat, Users, type LucideIcon } from 'lucide-react'
 import MeniscusTabBar from '@/components/meniscus-liquid-tab-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
+import { RemindersPopup } from '@/components/app/reminders'
 import { FlatProvider, useFlat } from '@/lib/store'
 import { CalendarScreen } from '@/screens/calendar'
 import { ChoresScreen } from '@/screens/chores'
@@ -47,6 +48,7 @@ function Shell() {
       <main className="mx-auto w-full max-w-xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))]">
         <Screen goTo={setTab} />
       </main>
+      <RemindersPopup />
       <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
         <MeniscusTabBar
           className="pointer-events-auto"

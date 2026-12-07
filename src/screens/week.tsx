@@ -5,7 +5,6 @@ import { AddTaskDrawer } from '@/components/app/add-task-drawer'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
 import { TaskRow } from '@/components/app/task-row'
 import { SwapInbox } from '@/components/app/swap'
-import { RemindersPrompt } from '@/components/app/reminders'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -122,8 +121,6 @@ export function WeekScreen({ goTo }: { goTo?: (tab: number) => void }) {
           ))}
         </CardContent>
       </Card>
-
-      <RemindersPrompt />
 
       <AddTaskDrawer defaultDate={isThisWeek ? new Date() : weekStart} />
     </div>

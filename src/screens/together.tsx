@@ -88,13 +88,13 @@ function Feed() {
   return (
     <>
       <FinancialScore
-        title="House score"
+        title="House score · this week"
         score={score?.score ?? null}
         strengthLabels={{ weak: 'Getting there', moderate: 'Cosy', strong: 'Sparkling' }}
         description={
           score
-            ? `${score.done} of ${score.due} job${score.due === 1 ? "" : "s"} done over the last four weeks. Every tick counts, whoever does it.`
-            : 'Tick off a few jobs and your house score shows up here.'
+            ? `${score.done} of ${score.due} job${score.due === 1 ? "" : "s"} done so far this week. It starts fresh every Monday.`
+            : 'Nothing due yet this week. Your house score shows up once jobs are due.'
         }
       />
 

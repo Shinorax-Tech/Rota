@@ -284,6 +284,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (!apt) return `The invite link points to an apartment that doesn’t exist (${id}).`
       const err = await addMember(id, user.id)
       if (err) return err
+      notify({ kind: 'member_joined', flat: id, user: user.id })
       await supabase.from('join_requests').delete().eq('user_id', user.id)
       await load()
       return null
@@ -296,7 +297,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     },
 
     async answerRequest(req, accept) {
-      if (accept) await addMember(req.apartment_id, req.user_id)
+      if (accept && !(await addMember(req.apartment_id, req.user_id))) notify({ kind: 'member_joined', flat: req.apartment_id, user: req.user_id })
       await supabase.from('join_requests').update({ status: accept ? 'approved' : 'declined' }).eq('id', req.id)
       await load()
     },

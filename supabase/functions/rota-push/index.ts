@@ -2,6 +2,11 @@
 // POST {"kind":"daily"}                         from the daily cron job (needs x-rota-cron)
 // POST {"kind":"join_request","id":"<uuid>"}    after someone asks to join an apartment
 // POST {"kind":"swap","flat":"ABC123","id":"…"} after a swap is asked for or answered
+// POST {"kind":"reaction","flat","id"}          someone reacted to what you did
+// POST {"kind":"shopping","flat","id"}          something new on the shopping list
+// POST {"kind":"expense","flat","id"}           a new expense you share, or a payback
+// POST {"kind":"member_joined","flat","user"}   someone joined the house
+// POST {"kind":"finished","flat","user","week"} someone ticked their last job of the week
 // It looks everything up itself, so callers can't choose who gets what text.
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -12,8 +17,10 @@ const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-type Prefs = { master: boolean; chores: boolean; swaps: boolean; joins: boolean }
-const DEFAULT_PREFS: Prefs = { master: true, chores: true, swaps: true, joins: true }
+const KINDS = ['chores', 'swaps', 'joins', 'reactions', 'shopping', 'money', 'members', 'finished'] as const
+type Kind = (typeof KINDS)[number]
+type Prefs = { master: boolean } & Record<Kind, boolean>
+const DEFAULT_PREFS = Object.fromEntries([['master', true], ...KINDS.map((k) => [k, true])]) as Prefs
 type Msg = { title: string; body: string; tag: string; url?: string }
 
 let secrets: Record<string, string> | null = null
@@ -145,6 +152,127 @@ async function swap(flat: string, id: string) {
   return send(target, msg)
 }
 
+// ── Helpers for the flat-wide notifications ──────────────────────────────
+async function membersOf(flat: string) {
+  const { data } = await db.from('apartment_members').select('user_id, away, user:users(display_name)').eq('apartment_id', flat)
+  return (data ?? []).map((m) => ({ id: m.user_id as string, away: !!m.away, name: (m.user as unknown as { display_name?: string })?.display_name ?? 'A flatmate' }))
+}
+const nameIn = (people: Array<{ id: string; name: string }>, id: string) => people.find((p) => p.id === id)?.name ?? 'A flatmate'
+
+/** Send one message to several people, if they want this kind */
+async function tell(flat: string, ids: string[], kind: Kind, msg: Msg) {
+  const targets = [...new Set(ids)]
+  if (!targets.length) return 0
+  const prefs = await prefsFor(flat, targets)
+  let sent = 0
+  for (const who of targets) {
+    const p = prefs(who)
+    if (p.master && p[kind] !== false) sent += await send(who, msg)
+  }
+  return sent
+}
+
+async function extra(flat: string, col: string, id: string) {
+  const { data } = await db.from('flat_extras').select('data').eq('flat', flat).eq('col', col).eq('id', id).maybeSingle()
+  return data?.data as Record<string, any> | undefined
+}
+async function item(flat: string, col: string, id: string) {
+  const { data } = await db.from('flat_items').select('data').eq('flat', flat).eq('col', col).eq('id', id).maybeSingle()
+  return data?.data as Record<string, any> | undefined
+}
+const euro = (cents: number) => (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
+
+/** The reaction's target is a feed event: a ticked chore or task, a swap, a purchase or an expense */
+async function reaction(flat: string, id: string) {
+  const r = await extra(flat, 'reactions', id)
+  if (!r) return 0
+  const t = r.targetId as string
+  let author: string | undefined
+  let what = 'what you did'
+  const c = await item(flat, 'completions', t)
+  if (c) {
+    author = c.doneBy
+    what = (await item(flat, 'chores', c.choreId))?.title ?? 'your chore'
+  } else {
+    const task = await item(flat, 'tasks', t)
+    if (task) [author, what] = [task.doneBy, task.title]
+    else {
+      const sw = await extra(flat, 'swaps', t)
+      const sh = sw ? undefined : await extra(flat, 'shopping', t)
+      const ex = sw || sh ? undefined : await extra(flat, 'expenses', t)
+      if (sw) [author, what] = [sw.to, `taking ${sw.choreTitle}`]
+      else if (sh) [author, what] = [sh.doneBy, `buying ${sh.label}`]
+      else if (ex) [author, what] = [ex.paidBy, ex.title]
+    }
+  }
+  if (!author || author === r.userId) return 0
+  const people = await membersOf(flat)
+  return tell(flat, [author], 'reactions', { title: `${nameIn(people, r.userId)} reacted ${r.emoji}`, body: `To ${what}.`, tag: `react-${t}`, url: '/?tab=together' })
+}
+
+async function shopping(flat: string, id: string) {
+  const s = await extra(flat, 'shopping', id)
+  if (!s || s.done) return 0
+  const people = await membersOf(flat)
+  const others = people.filter((p) => p.id !== s.addedBy).map((p) => p.id)
+  return tell(flat, others, 'shopping', { title: `${nameIn(people, s.addedBy)} added ${s.label}`, body: 'It’s on the shopping list.', tag: `shopping-${flat}`, url: '/?tab=together' })
+}
+
+async function expense(flat: string, id: string) {
+  const e = await extra(flat, 'expenses', id)
+  if (!e) return 0
+  const people = await membersOf(flat)
+  const payer = nameIn(people, e.paidBy)
+  if (e.kind === 'settle') {
+    const to = (e.split as string[])[0]
+    if (!to || to === e.paidBy) return 0
+    return tell(flat, [to], 'money', { title: `${payer} paid you back ${euro(e.amount)}`, body: 'Your balance in Rota is updated.', tag: `money-${id}`, url: '/?tab=together' })
+  }
+  const others = (e.split as string[]).filter((u) => u !== e.paidBy)
+  const share = euro(Math.round(e.amount / Math.max(1, (e.split as string[]).length)))
+  return tell(flat, others, 'money', { title: `${payer} paid ${euro(e.amount)} for ${e.title}`, body: `Your share is ${share}.`, tag: `money-${id}`, url: '/?tab=together' })
+}
+
+async function memberJoined(flat: string, user: string) {
+  const people = await membersOf(flat)
+  if (!people.some((p) => p.id === user)) return 0
+  const { data: apt } = await db.from('apartments').select('name').eq('id', flat).maybeSingle()
+  const others = people.filter((p) => p.id !== user).map((p) => p.id)
+  return tell(flat, others, 'members', { title: `${nameIn(people, user)} joined ${apt?.name ?? 'the house'}`, body: 'They’re in the chore rotation from this week.', tag: `member-${user}`, url: '/?tab=house' })
+}
+
+/** Only when every job that is the person's this week is ticked */
+async function finished(flat: string, user: string, week: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return 0
+  const [people, items, extras] = await Promise.all([
+    membersOf(flat),
+    db.from('flat_items').select('col, data').eq('flat', flat).in('col', ['chores', 'completions', 'tasks']),
+    db.from('flat_extras').select('data').eq('flat', flat).eq('col', 'swaps'),
+  ])
+  if (!people.some((p) => p.id === user)) return 0
+  const home = new Set(people.filter((p) => !p.away).map((p) => p.id))
+  const rows = items.data ?? []
+  const swaps = (extras.data ?? []).map((r) => r.data)
+  const done = new Set(rows.filter((r) => r.col === 'completions').map((r) => r.data.id as string))
+  const weekEnd = new Date(Date.parse(`${week}T00:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10)
+  let mine = 0
+  for (const r of rows) {
+    if (r.col === 'chores') {
+      const c = r.data as Chore & { createdAt?: number }
+      if (c.createdAt && new Date(c.createdAt).toISOString().slice(0, 10) > weekEnd) continue
+      if (assignee(c, home, week, swaps) !== user) continue
+      mine++
+      if (!done.has(`${c.id}_${week}`)) return 0
+    } else if (r.col === 'tasks' && r.data.assignee === user && r.data.date >= week && r.data.date <= weekEnd) {
+      mine++
+      if (!r.data.done) return 0
+    }
+  }
+  if (!mine) return 0
+  const others = people.filter((p) => p.id !== user).map((p) => p.id)
+  return tell(flat, others, 'finished', { title: `${nameIn(people, user)} finished their jobs 🎉`, body: `All ${mine} done this week. Send a reaction?`, tag: `done-${user}-${week}`, url: '/?tab=together' })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -155,7 +283,13 @@ Deno.serve(async (req) => {
       if (req.headers.get('x-rota-cron') !== s.cron_key) return new Response('forbidden', { status: 403, headers: cors })
       sent = await daily()
     } else if (body.kind === 'join_request' && typeof body.id === 'string') sent = await joinRequest(body.id)
-    else if (body.kind === 'swap' && typeof body.flat === 'string' && typeof body.id === 'string') sent = await swap(body.flat, body.id)
+    else if (typeof body.flat !== 'string') return new Response('bad request', { status: 400, headers: cors })
+    else if (body.kind === 'swap' && typeof body.id === 'string') sent = await swap(body.flat, body.id)
+    else if (body.kind === 'reaction' && typeof body.id === 'string') sent = await reaction(body.flat, body.id)
+    else if (body.kind === 'shopping' && typeof body.id === 'string') sent = await shopping(body.flat, body.id)
+    else if (body.kind === 'expense' && typeof body.id === 'string') sent = await expense(body.flat, body.id)
+    else if (body.kind === 'member_joined' && typeof body.user === 'string') sent = await memberJoined(body.flat, body.user)
+    else if (body.kind === 'finished' && typeof body.user === 'string' && typeof body.week === 'string') sent = await finished(body.flat, body.user, body.week)
     else return new Response('bad request', { status: 400, headers: cors })
     return Response.json({ sent }, { headers: cors })
   } catch (e) {

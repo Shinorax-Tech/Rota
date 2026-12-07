@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeftRight, CalendarCheck, UserPlus } from 'lucide-react'
+import { ArrowLeftRight, CalendarCheck, PartyPopper, ShoppingBasket, SmilePlus, UserPlus, Users, Wallet } from 'lucide-react'
 import { SettingsSwitches, type NotificationSetting, type SettingsValue } from '@/components/settings-switches'
 import { useInstall } from '@/components/app/install-prompt'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { VerifyIdentity3 } from '@/components/ui/verify-identity-3'
 import { pushState, turnOffPush, turnOnPush, type PushState } from '@/lib/push'
 import { useFlat } from '@/lib/store'
-import type { NotifyPrefs } from '@/lib/types'
+import { DEFAULT_PREFS, type NotifyKind, type NotifyPrefs } from '@/lib/types'
 
-const DISMISS_KEY = 'rota:reminders-dismissed'
+/** When we last asked; we ask again after a few days, not on every open */
+const ASKED_KEY = 'rota:reminders-asked'
+const ASK_AGAIN_MS = 4 * 86400000
 
 export function usePush() {
   const { user } = useFlat()
@@ -33,68 +36,72 @@ export function usePush() {
   return { state, turnOn, turnOff, refresh }
 }
 
-/** The "Turn on reminders" card on This week (21st Push Approval Card) */
-export function RemindersPrompt() {
+/**
+ * Pop-up when the app opens and notifications are off (21st Push Approval Card in a sheet).
+ * Waits for the install sheet, skips iPhones that haven't added Rota to the home screen
+ * (the install sheet covers that), and asks again only every few days.
+ */
+export function RemindersPopup() {
   const push = usePush()
   const install = useInstall()
-  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) === '1')
+  const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [justOn, setJustOn] = useState(false)
+  const [done, setDone] = useState(false)
 
-  if (push.state === 'loading' || push.state === 'unsupported') return null
-  if (dismissed || (push.state === 'on' && !justOn)) return null
+  useEffect(() => {
+    if (push.state !== 'off' || install.showing) return
+    const last = Number(localStorage.getItem(ASKED_KEY) ?? 0)
+    if (Date.now() - last < ASK_AGAIN_MS) return
+    const t = setTimeout(() => setOpen(true), 1800)
+    return () => clearTimeout(t)
+  }, [push.state, install.showing])
 
-  const dismiss = () => {
-    localStorage.setItem(DISMISS_KEY, '1')
-    setDismissed(true)
+  const close = () => {
+    localStorage.setItem(ASKED_KEY, String(Date.now()))
+    setOpen(false)
   }
 
-  if (push.state === 'needs-install')
-    return (
-      <VerifyIdentity3
-        title="Get chore reminders"
-        text="iPhones only send reminders to apps on the home screen. Add Rota there, open it from the icon, and turn reminders on."
-        status="Not on your home screen yet"
-        actionLabel="Add Rota to home screen"
-        onAction={install.open}
-        onDismiss={dismiss}
-      />
-    )
-
   return (
-    <VerifyIdentity3
-      text="A nudge on the morning your chore is due, and when a flatmate asks you to swap."
-      status={
-        justOn
-          ? 'Reminders are on for this phone'
-          : asking
-            ? 'Waiting for you to tap Allow…'
-            : error ?? (push.state === 'blocked' ? 'Notifications are blocked in your settings' : 'Reminders are off')
-      }
-      waiting={asking}
-      done={justOn}
-      actionLabel={push.state === 'blocked' ? 'Try again' : 'Turn on reminders'}
-      actionDisabled={asking}
-      onAction={async () => {
-        setAsking(true)
-        setError(null)
-        const problem = await push.turnOn()
-        setAsking(false)
-        if (problem) setError(problem)
-        else {
-          setJustOn(true)
-          setTimeout(() => setJustOn(false), 4000)
-        }
-      }}
-      onDismiss={justOn ? undefined : dismiss}
-    />
+    <Drawer open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
+      <DrawerContent className="border-0 bg-transparent">
+        <div className="mx-auto w-full max-w-md px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <DrawerTitle className="sr-only">Turn on notifications</DrawerTitle>
+          <DrawerDescription className="sr-only">Get a nudge when a chore is yours and when the flat needs you.</DrawerDescription>
+          <VerifyIdentity3
+            title={done ? 'You’re all set' : 'Turn on notifications'}
+            text="A nudge on the morning your chore is due, plus swaps, reactions, shopping and money. Pick what you want later in House."
+            status={done ? 'Notifications are on for this phone' : asking ? 'Waiting for you to tap Allow…' : (error ?? 'Notifications are off')}
+            waiting={asking}
+            done={done}
+            actionLabel="Turn on notifications"
+            actionDisabled={asking}
+            onAction={async () => {
+              setAsking(true)
+              setError(null)
+              const problem = await push.turnOn()
+              setAsking(false)
+              if (problem) return setError(problem)
+              setDone(true)
+              setTimeout(close, 1400)
+            }}
+            dismissLabel="Not now"
+            onDismiss={done ? undefined : close}
+          />
+        </div>
+      </DrawerContent>
+    </Drawer>
   )
 }
 
-const ROWS: Array<Omit<NotificationSetting, 'enabled'> & { id: 'chores' | 'swaps' | 'joins' }> = [
+const ROWS: Array<Omit<NotificationSetting, 'enabled'> & { id: NotifyKind }> = [
   { id: 'chores', title: 'Chore day', description: 'Morning nudge when a chore is yours', icon: CalendarCheck, tint: 'bg-[#fff3c4] text-[#b46a00]' },
   { id: 'swaps', title: 'Swap requests', description: 'A flatmate asks you to take theirs', icon: ArrowLeftRight, tint: 'bg-[#ffd6ea] text-[#be185d]' },
+  { id: 'finished', title: 'All done', description: 'A flatmate finishes their week’s jobs', icon: PartyPopper, tint: 'bg-[#d5fbea] text-[#0f766e]' },
+  { id: 'reactions', title: 'Reactions', description: 'Someone reacts to what you did', icon: SmilePlus, tint: 'bg-[#e4dcff] text-[#6d4ce0]' },
+  { id: 'shopping', title: 'Shopping list', description: 'Something new to buy', icon: ShoppingBasket, tint: 'bg-[#fff3c4] text-[#b46a00]' },
+  { id: 'money', title: 'Money', description: 'New expenses you share, paybacks', icon: Wallet, tint: 'bg-[#d5fbea] text-[#0f766e]' },
+  { id: 'members', title: 'New flatmates', description: 'Someone joins the house', icon: Users, tint: 'bg-[#ffd6ea] text-[#be185d]' },
   { id: 'joins', title: 'Join requests', description: 'Someone asks to join (admins)', icon: UserPlus, tint: 'bg-[#e4dcff] text-[#6d4ce0]' },
 ]
 
@@ -102,25 +109,26 @@ const ROWS: Array<Omit<NotificationSetting, 'enabled'> & { id: 'chores' | 'swaps
 export function NotificationSettings() {
   const { state, me, put } = useFlat()
   const push = usePush()
-  const prefs: NotifyPrefs = state.prefs.find((p) => p.id === me?.id) ?? { id: me?.id ?? '', master: true, chores: true, swaps: true, joins: true }
+  const prefs: NotifyPrefs = { ...DEFAULT_PREFS, ...state.prefs.find((p) => p.id === me?.id), id: me?.id ?? '' }
   const on = push.state === 'on' && prefs.master
-  const settings = useMemo(() => ROWS.map((r) => ({ ...r, enabled: prefs[r.id] })), [prefs.chores, prefs.swaps, prefs.joins]) // eslint-disable-line react-hooks/exhaustive-deps
+  const key = ROWS.map((r) => (prefs[r.id] ? 1 : 0)).join('')
+  const settings = useMemo(() => ROWS.map((r) => ({ ...r, enabled: prefs[r.id] })), [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (push.state === 'loading') return null
   const description =
     push.state === 'needs-install'
       ? 'Add Rota to your home screen to get these'
       : push.state === 'unsupported'
-        ? 'This browser can’t show reminders'
+        ? 'This browser can’t show notifications'
         : push.state === 'blocked'
           ? 'Blocked in your browser settings'
-          : 'Push reminders on this phone'
+          : 'Push notifications on this phone'
 
   return (
     <SettingsSwitches
-      title="Reminders"
+      title="Notifications"
       description={description}
-      pausedText={push.state === 'on' ? 'All reminders are paused.' : description}
+      pausedText={push.state === 'on' ? 'All notifications are paused.' : description}
       settings={settings}
       masterEnabled={on}
       showFrequency={false}
@@ -131,7 +139,9 @@ export function NotificationSettings() {
           if (problem) return problem
         }
         if (!v.master && push.state === 'on') await push.turnOff()
-        await put('prefs', { id: me.id, master: v.master, chores: !!v.settings.chores, swaps: !!v.settings.swaps, joins: !!v.settings.joins })
+        const next: NotifyPrefs = { ...prefs, id: me.id, master: v.master }
+        for (const r of ROWS) next[r.id] = !!v.settings[r.id]
+        await put('prefs', next)
       }}
     />
   )

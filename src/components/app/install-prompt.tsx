@@ -30,8 +30,8 @@ const isStandalone = () =>
 // iPadOS reports itself as a Mac, so also check for touch
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 
-type InstallCtx = { canInstall: boolean; open: () => void }
-const Ctx = createContext<InstallCtx>({ canInstall: false, open: () => {} })
+type InstallCtx = { canInstall: boolean; open: () => void; showing: boolean }
+const Ctx = createContext<InstallCtx>({ canInstall: false, open: () => {}, showing: false })
 export const useInstall = () => useContext(Ctx)
 
 /** Wraps the app: shows the "add Rota to your home screen" sheet on a first visit */
@@ -69,7 +69,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ canInstall, open: () => setShow(true) }}>
+    <Ctx.Provider value={{ canInstall, open: () => setShow(true), showing: show }}>
       {children}
       <Drawer open={show} onOpenChange={(o) => (o ? setShow(true) : close())}>
         <DrawerContent>
