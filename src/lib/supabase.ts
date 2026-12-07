@@ -1,3 +1,4 @@
+import type { UploadAdapter } from '@uploadcn/core'
 import { createClient } from '@supabase/supabase-js'
 
 export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
@@ -9,18 +10,34 @@ export const newApartmentId = () => Array.from({ length: 6 }, () => ID_CHARS[Mat
 
 export const COLORS = ['#7c5cff', '#e08a00', '#db2777', '#2563eb', '#0d9488', '#65a30d']
 
-/** Shrinks a photo to a 256px square JPEG and uploads it; returns the public URL */
-export async function uploadAvatar(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const size = 256
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')!
-  const s = Math.min(bitmap.width, bitmap.height)
-  ctx.drawImage(bitmap, (bitmap.width - s) / 2, (bitmap.height - s) / 2, s, s, 0, 0, size, size)
-  const blob: Blob = await new Promise((res) => canvas.toBlob((b) => res(b!), 'image/jpeg', 0.85))
-  const path = `${newId()}.jpg`
-  const { error } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' })
-  if (error) throw error
-  return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
+/** Uploads an (already cropped) photo to the avatars bucket with progress; returns its public URL */
+export function uploadAvatar(file: Blob, onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal): Promise<string> {
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = `${newId()}.${ext}`
+  const url = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/avatars/${path}`
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url)
+    xhr.setRequestHeader('apikey', key)
+    xhr.setRequestHeader('Authorization', `Bearer ${key}`)
+    xhr.setRequestHeader('Content-Type', file.type || 'image/jpeg')
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded, e.total)
+    xhr.onload = () =>
+      xhr.status < 300
+        ? resolve(supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl)
+        : reject(new Error('The photo could not be uploaded.'))
+    xhr.onerror = () => reject(new Error('The photo could not be uploaded.'))
+    signal?.addEventListener('abort', () => {
+      xhr.abort()
+      reject(new DOMException('Aborted', 'AbortError'))
+    })
+    xhr.send(file)
+  })
+}
+
+/** uploadcn adapter for the AvatarUpload component: sends the cropped photo to Supabase */
+export const avatarAdapter: UploadAdapter<string> = {
+  name: 'supabase-avatars',
+  upload: ({ file, signal, onProgress }) => uploadAvatar(file, (l, t) => onProgress(l, t), signal),
 }

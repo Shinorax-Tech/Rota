@@ -4,6 +4,7 @@ import { WelcomeScreen } from '@/components/ui/onboarding-welcome-screen'
 import { OnboardingForm } from '@/components/ui/onboarding-form'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { MemberAvatar } from '@/components/app/member-avatar'
+import { ImageCropper } from '@/components/ui/avatar-upload-utils/image-cropper'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { normalizeUsername, useFlat } from '@/lib/store'
@@ -80,6 +81,7 @@ function CreateAccount({ onLogin }: { onLogin: () => void }) {
   const { signUp } = useFlat()
   const file = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<File | null>(null)
+  const [toCrop, setToCrop] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -94,11 +96,22 @@ function CreateAccount({ onLogin }: { onLogin: () => void }) {
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0]
-          if (!f) return
-          if (f.size > 10 * 1024 * 1024) return setError('That photo is over 10MB.')
-          setPhoto(f)
-          setPreview(URL.createObjectURL(f))
+          e.target.value = ''
+          if (f) setToCrop(f) // crop it to a round square before using it
         }}
+      />
+      <ImageCropper
+        file={toCrop}
+        cropShape="round"
+        aspect={1}
+        output={{ maxWidth: 512, maxHeight: 512, type: 'image/webp', quality: 0.9 }}
+        title="Crop your photo"
+        onCrop={(cropped) => {
+          setPhoto(cropped)
+          setPreview(URL.createObjectURL(cropped))
+          setToCrop(null)
+        }}
+        onCancel={() => setToCrop(null)}
       />
       <OnboardingForm
         imageSrc={BANNER_IMG}
@@ -106,7 +119,7 @@ function CreateAccount({ onLogin }: { onLogin: () => void }) {
         avatarFallback={name.trim().replace(/^@/, '').slice(0, 1).toUpperCase() || '?'}
         avatarColor={preview ? undefined : '#7c5cff'}
         avatarTitle={name.trim() ? `@${normalizeUsername(name)}` : 'Your avatar'}
-        avatarHint={photo ? 'Looks good!' : 'PNG or JPG up to 10MB'}
+        avatarHint={photo ? 'Looks good!' : 'JPG, PNG or WebP. Cropped to a square.'}
         title="Create your account"
         description="Add a photo, pick a username and a 4-digit PIN."
         inputPlaceholder="username"

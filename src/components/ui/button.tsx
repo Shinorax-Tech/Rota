@@ -24,6 +24,9 @@ const buttonVariants = cva(
         sm: "h-9 rounded-full px-3",
         lg: "h-11 rounded-full px-8",
         icon: "h-10 w-10 rounded-full",
+        "icon-sm": "h-9 w-9 rounded-full",
+        "icon-xs": "h-7 w-7 rounded-full",
+        xs: "h-7 rounded-full px-2.5 text-xs",
       },
     },
     defaultVariants: {

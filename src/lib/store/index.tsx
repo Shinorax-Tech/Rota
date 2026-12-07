@@ -47,6 +47,8 @@ type Ctx = {
   cancelRequest(): Promise<void>
   answerRequest(req: JoinRequest, accept: boolean): Promise<void>
   setAway(memberId: string, away: boolean): Promise<void>
+  /** Admins can make other members admins too, or take it back */
+  setRole(memberIds: string[], role: 'admin' | 'member'): Promise<void>
   leaveApartment(): Promise<void>
 
   put<C extends ItemCollection>(col: C, item: FlatState[C][number]): Promise<void>
@@ -184,7 +186,8 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     invite,
     state,
     me,
-    isAdmin: !!apartment && apartment.admin_id === user?.id,
+    // The creator is always an admin; others become admins when promoted
+    isAdmin: !!apartment && (apartment.admin_id === user?.id || me?.role === 'admin'),
 
     async signUp({ username, pin, avatarUrl }) {
       const name = normalizeUsername(username)
@@ -292,6 +295,14 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (!apartment) return
       setState((s) => ({ ...s, members: s.members.map((m) => (m.id === memberId ? { ...m, away } : m)) }))
       await supabase.from('apartment_members').update({ away }).match({ apartment_id: apartment.id, user_id: memberId })
+    },
+
+    async setRole(memberIds, role) {
+      if (!apartment) return
+      const ids = memberIds.filter((id) => id !== apartment.admin_id) // the creator stays admin
+      if (!ids.length) return
+      setState((s) => ({ ...s, members: s.members.map((m) => (ids.includes(m.id) ? { ...m, role } : m)) }))
+      await supabase.from('apartment_members').update({ role }).eq('apartment_id', apartment.id).in('user_id', ids)
     },
 
     async leaveApartment() {

@@ -453,7 +453,7 @@ export default function MeniscusTabBar({
       <style>{`
         .mn-dock { --mn-glow: 201 242 74; --mn-bead: 56px; --mn-rise: 39px; --mn-r: 16px; }
         .mn-tab { --mn-t: 0; }
-        .mn-icon { transform: translate(-50%,-50%) translateY(calc(var(--mn-t) * var(--mn-rise) * -1)); will-change: transform; }
+        .mn-icon { transform: translate(-50%,-50%) translateY(calc(var(--mn-t) * var(--mn-rise) * -1)) scale(calc(1 - var(--mn-t) * 0.2)); will-change: transform; }
         .mn-label { opacity: 0; transform: translateY(calc((1 - var(--mn-t)) * 7px)); }
         .mn-tab[aria-selected="true"] .mn-label, .mn-dock[data-dragging] .mn-label { opacity: var(--mn-t); }
         .mn-bead { background: linear-gradient(168deg, color-mix(in srgb, rgb(var(--mn-glow)) 76%, #fff), rgb(var(--mn-glow)) 62%);

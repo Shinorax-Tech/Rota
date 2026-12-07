@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
-import { Check, Copy, Download, LogOut, Share2, X } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Copy, Download, LogOut, Share2, ShieldCheck, X } from 'lucide-react'
+import { AvatarUpload } from '@/components/avatar-upload'
 import { useInstall } from '@/components/app/install-prompt'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
@@ -11,20 +12,18 @@ import { Label } from '@/components/ui/label'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { Switch } from '@/components/ui/switch'
 import { useFlat } from '@/lib/store'
-import { uploadAvatar } from '@/lib/supabase'
+import { avatarAdapter } from '@/lib/supabase'
 
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
 
 export function HouseScreen() {
-  const { state, me, user, apartment, isAdmin, requests, answerRequest, setAway, updateUser, changePin, logout } = useFlat()
+  const { state, me, user, apartment, isAdmin, requests, answerRequest, setAway, setRole, updateUser, changePin, logout } = useFlat()
   const [oldPin, setOldPin] = useState('')
   const [pin, setPin] = useState('')
   const [pinError, setPinError] = useState(false)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState<'id' | 'link' | null>(null)
   const [answering, setAnswering] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
-  const file = useRef<HTMLInputElement>(null)
   const install = useInstall()
   if (!apartment || !user) return <></>
 
@@ -115,7 +114,7 @@ export function HouseScreen() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Who’s home</CardTitle>
-          <CardDescription>Switch someone to Away and the weekly chores rotate between the rest.</CardDescription>
+          <CardDescription>Switch someone to Away and the weekly chores rotate between the rest. Admins accept join requests and can make others admin.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col divide-y pt-0">
           {state.members.map((m) => (
@@ -127,10 +126,32 @@ export function HouseScreen() {
                 </p>
                 <p className="text-sm text-muted-foreground">{m.away ? 'Away' : 'Home'}</p>
               </div>
-              {m.role === 'admin' && <Badge variant="secondary">Admin</Badge>}
+              {m.role === 'admin' || m.id === apartment.admin_id ? (
+                isAdmin && m.id !== apartment.admin_id && m.id !== me?.id ? (
+                  <Button variant="ghost" size="xs" onClick={() => void setRole([m.id], 'member')} aria-label={`Remove ${m.name} as admin`}>
+                    <Badge variant="secondary">Admin</Badge>
+                    <X className="size-3.5" />
+                  </Button>
+                ) : (
+                  <Badge variant="secondary">Admin</Badge>
+                )
+              ) : (
+                isAdmin && (
+                  <Button variant="outline" size="xs" onClick={() => void setRole([m.id], 'admin')}>
+                    Make admin
+                  </Button>
+                )
+              )}
               <Switch checked={!m.away} aria-label={`${m.name} is home`} onCheckedChange={(home) => void setAway(m.id, !home)} />
             </div>
           ))}
+          {isAdmin && state.members.some((m) => m.role !== 'admin' && m.id !== apartment.admin_id) && (
+            <div className="pt-3">
+              <Button variant="outline" className="w-full" onClick={() => void setRole(state.members.map((m) => m.id), 'admin')}>
+                <ShieldCheck className="mr-2 size-4" /> Make everyone admin
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -140,28 +161,11 @@ export function HouseScreen() {
           <CardDescription>@{user.username}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 pt-0">
-          <div className="flex items-center gap-3">
-            <MemberAvatar member={me} className="size-14" />
-            <input
-              ref={file}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                if (!f) return
-                setUploading(true)
-                try {
-                  await updateUser({ avatar_url: await uploadAvatar(f) })
-                } finally {
-                  setUploading(false)
-                }
-              }}
-            />
-            <Button variant="outline" onClick={() => file.current?.click()} disabled={uploading}>
-              {uploading ? <MessageLoading /> : 'Change photo'}
-            </Button>
-          </div>
+          <AvatarUpload<string>
+            adapter={avatarAdapter}
+            src={user.avatar_url}
+            onChange={(item) => void updateUser({ avatar_url: item ? (item.result ?? null) : null })}
+          />
           <form
             className="flex flex-col gap-2"
             onSubmit={async (e) => {
