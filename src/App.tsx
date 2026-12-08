@@ -17,6 +17,10 @@ const TogetherScreen = lazy(() => import('@/screens/together').then((m) => ({ de
 const HouseScreen = lazy(() => import('@/screens/house').then((m) => ({ default: m.HouseScreen })))
 const SignedOut = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.SignedOut })))
 const NoApartment = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.NoApartment })))
+const AdminScreen = lazy(() => import('@/screens/admin').then((m) => ({ default: m.AdminScreen })))
+
+/** rota-task.netlify.app/admin opens the admin portal (the database decides who may use it) */
+const onAdminPage = () => location.pathname.replace(/\/+$/, '') === '/admin'
 
 type Tab = { label: string; icon: LucideIcon; accent: string; screen: React.ComponentType<{ goTo: (i: number) => void }> }
 
@@ -47,6 +51,8 @@ function Shell() {
     return Math.max(0, i)
   })
   if (!ready) return <FullPageLoading />
+  if (onAdminPage())
+    return <Suspense fallback={<FullPageLoading />}>{!user ? <SignedOut /> : <AdminScreen />}</Suspense>
   if (!user || !apartment)
     return <Suspense fallback={<FullPageLoading />}>{!user ? <SignedOut /> : <NoApartment />}</Suspense>
   if (!me) return <FullPageLoading />

@@ -17,3 +17,9 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# The admin portal is part of the same single-page app
+[[redirects]]
+  from = "/admin"
+  to = "/index.html"
+  status = 200

@@ -23,6 +23,18 @@ The app needs Supabase. Put the project URL and publishable (anon) key in `.env.
 - **Invite link** (`?join=ID`, from the House tab): opens the app and joins straight away.
 - **Apartment ID**: someone types it in and the admin gets a join request to accept or decline.
 
+## Admin portal
+
+`/admin` (rota-task.netlify.app/admin) is a page for the platform admin (@dhaya). It shows everyone and
+every flat, sign-ups and activity, push subscriptions and the errors the app reports, and lets you move
+someone into a flat, rename a flat or change its ID, delete a flat, unlock or reset a PIN, log someone out
+on every phone and delete an account.
+
+Every read and change goes through `admin_*` functions in [`supabase/admin.sql`](supabase/admin.sql). They run on
+the server and first check that the signed-in account is in the locked `platform_admins` table, so the
+page itself grants nothing and no table rules were loosened. Run that file once in the SQL Editor. To add
+another admin: `insert into platform_admins (user_id) select id from users where username = '…';`
+
 ## How the rotation works
 
 - Each weekly chore has its own order of people. The top person has it this week,
@@ -35,7 +47,7 @@ The app needs Supabase. Put the project URL and publishable (anon) key in `.env.
 
 Every UI component comes from [21st.dev](https://21st.dev):
 Meniscus Liquid Bottom Navigation Bar (Code and Chill), Onboarding Welcome Screen, Onboarding Form,
-Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), and the shadcn/ui button, input, label, card, checkbox, switch,
+Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), and the shadcn/ui button, input, label, card, checkbox, switch,
 badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
 ## Brand

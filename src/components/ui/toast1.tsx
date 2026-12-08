@@ -48,3 +48,8 @@ export function undoToast(title: string, onUndo: () => void, description?: strin
 export function errorToast(title: string, description?: string) {
   toast(title, { description, id: title });
 }
+
+/** Same pill, no action: confirms something worked */
+export function infoToast(title: string, description?: string) {
+  toast(title, { description });
+}

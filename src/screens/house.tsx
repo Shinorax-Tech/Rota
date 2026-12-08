@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, Copy, Download, LogOut, Share2, ShieldCheck, X } from 'lucide-react'
 import { AvatarUpload } from '@/components/avatar-upload'
 import { useInstall } from '@/components/app/install-prompt'
@@ -15,9 +15,23 @@ import { DestructiveButton } from '@/components/ui/destructive-button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
 import { useFlat } from '@/lib/store'
-import { avatarAdapter } from '@/lib/supabase'
+import { avatarAdapter, supabase } from '@/lib/supabase'
 
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
+
+/** Only the Rota admin sees the link to /admin (the database answers, so nothing here grants access) */
+function usePlatformAdmin(userId?: string) {
+  const [yes, setYes] = useState(false)
+  useEffect(() => {
+    if (!userId) return
+    let live = true
+    supabase.rpc('is_platform_admin').then(({ data, error }) => live && setYes(!error && data === true))
+    return () => {
+      live = false
+    }
+  }, [userId])
+  return yes
+}
 
 export function HouseScreen() {
   const { state, me, user, apartment, isAdmin, requests, answerRequest, setAway, setRole, updateUser, changePin, logout } = useFlat()
@@ -28,6 +42,7 @@ export function HouseScreen() {
   const [copied, setCopied] = useState<'id' | 'link' | null>(null)
   const [answering, setAnswering] = useState<string | null>(null)
   const install = useInstall()
+  const platformAdmin = usePlatformAdmin(user?.id)
   if (!apartment || !user) return <></>
 
   const copy = async (what: 'id' | 'link') => {
@@ -227,6 +242,14 @@ export function HouseScreen() {
       {install.canInstall && (
         <Button variant="outline" size="lg" onClick={install.open}>
           <Download className="mr-2 size-4" /> Add Rota to your home screen
+        </Button>
+      )}
+
+      {platformAdmin && (
+        <Button variant="outline" size="lg" asChild>
+          <a href="/admin">
+            <ShieldCheck className="mr-2 size-4" /> Admin portal
+          </a>
         </Button>
       )}
 
