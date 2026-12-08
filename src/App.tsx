@@ -1,17 +1,24 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { CalendarDays, Home, ListChecks, Repeat, Users, type LucideIcon } from 'lucide-react'
 import MeniscusTabBar from '@/components/meniscus-liquid-tab-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
 import { RemindersPopup } from '@/components/app/reminders'
+import { RotaToaster } from '@/components/ui/toast1'
 import { FlatProvider, useFlat } from '@/lib/store'
-import { CalendarScreen } from '@/screens/calendar'
-import { ChoresScreen } from '@/screens/chores'
-import { HouseScreen } from '@/screens/house'
-import { FullPageLoading, NoApartment, SignedOut } from '@/screens/onboarding'
-import { TogetherScreen } from '@/screens/together'
-import { WeekScreen } from '@/screens/week'
+import { FullPageLoading } from '@/components/app/full-page-loading'
+import { MessageLoading } from '@/components/ui/message-loading'
 
-type Tab = { label: string; icon: LucideIcon; accent: string; screen: (p: { goTo: (i: number) => void }) => React.JSX.Element }
+// Each tab (and the sign-up screens) is its own download, fetched the first time it's
+// opened, so the app shell appears quickly
+const WeekScreen = lazy(() => import('@/screens/week').then((m) => ({ default: m.WeekScreen })))
+const CalendarScreen = lazy(() => import('@/screens/calendar').then((m) => ({ default: m.CalendarScreen })))
+const ChoresScreen = lazy(() => import('@/screens/chores').then((m) => ({ default: m.ChoresScreen })))
+const TogetherScreen = lazy(() => import('@/screens/together').then((m) => ({ default: m.TogetherScreen })))
+const HouseScreen = lazy(() => import('@/screens/house').then((m) => ({ default: m.HouseScreen })))
+const SignedOut = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.SignedOut })))
+const NoApartment = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.NoApartment })))
+
+type Tab = { label: string; icon: LucideIcon; accent: string; screen: React.ComponentType<{ goTo: (i: number) => void }> }
 
 // Bead colours alternate the logo's amber and lavender
 const tabs: Tab[] = [
@@ -40,8 +47,8 @@ function Shell() {
     return Math.max(0, i)
   })
   if (!ready) return <FullPageLoading />
-  if (!user) return <SignedOut />
-  if (!apartment) return <NoApartment />
+  if (!user || !apartment)
+    return <Suspense fallback={<FullPageLoading />}>{!user ? <SignedOut /> : <NoApartment />}</Suspense>
   if (!me) return <FullPageLoading />
   const Screen = tabs[tab].screen
   return (
@@ -51,10 +58,19 @@ function Shell() {
     <div className="relative flex h-svh flex-col overflow-hidden bg-muted/30 supports-[height:100dvh]:h-dvh">
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
         <main className="mx-auto w-full max-w-xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))]">
-          <Screen goTo={setTab} />
+          <Suspense
+            fallback={
+              <div className="grid min-h-[60svh] place-items-center" aria-label="Loading">
+                <MessageLoading />
+              </div>
+            }
+          >
+            <Screen goTo={setTab} />
+          </Suspense>
         </main>
       </div>
       <RemindersPopup />
+      <RotaToaster />
       <div className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
         <MeniscusTabBar
           className="pointer-events-auto"

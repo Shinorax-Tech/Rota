@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { COLORS, newApartmentId, supabase } from '../supabase'
+import { COLORS, ensureSession, newApartmentId, rpcOrMissing, supabase } from '../supabase'
 import { starterChores } from '../starter'
 import { notify } from '../push'
 import { weekKeyOf } from '../rotation'
@@ -41,6 +41,10 @@ type Ctx = {
   signUp(input: { username: string; pin: string; avatarUrl: string | null }): Promise<string | null>
   logIn(username: string, pin: string): Promise<string | null>
   logout(): void
+  /** Deletes my account after checking the PIN; returns an error message or null */
+  deleteAccount(pin: string): Promise<string | null>
+  /** Deletes the apartment and everything in it (creator only, needs the PIN) */
+  deleteApartment(pin: string): Promise<string | null>
   updateUser(patch: Partial<Pick<User, 'avatar_url' | 'display_name'>>): Promise<void>
   changePin(oldPin: string, newPin: string): Promise<boolean>
 
@@ -60,6 +64,14 @@ type Ctx = {
 
 const FlatContext = createContext<Ctx | null>(null)
 
+/** Apartments are private once the data is locked down, so ask the database function */
+async function apartmentExists(id: string) {
+  const res = await rpcOrMissing<boolean>('apartment_exists', { p_id: id })
+  if (!res.missing) return !!res.data
+  const { data } = await supabase.from('apartments').select('id').eq('id', id).maybeSingle()
+  return !!data
+}
+
 export function FlatProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null>(() => localStorage.getItem(ME_KEY))
   const [ready, setReady] = useState(false)
@@ -69,13 +81,26 @@ export function FlatProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<Ctx['requests']>([])
   const [state, setState] = useState<FlatState>(emptyState)
   const [invite, setInvite] = useState<string | null>(() => sessionStorage.getItem(INVITE_KEY))
+  const linked = useRef<string | null>(null)
 
   const load = useCallback(async () => {
+    await ensureSession()
     if (!userId) {
       setUser(undefined)
       setApartment(undefined)
       setReady(true)
       return
+    }
+    // Keep a login from before the data lock-down; if it can't be kept, log in again with the PIN
+    if (linked.current !== userId) {
+      const link = await rpcOrMissing<boolean>('link_session', { p_user_id: userId })
+      if (!link.missing && !link.error && link.data === false) {
+        localStorage.removeItem(ME_KEY)
+        setUserId(null)
+        setReady(true)
+        return
+      }
+      if (!link.missing && link.data) linked.current = userId
     }
     const { data: u } = await supabase.from('users').select('*').eq('id', userId).maybeSingle()
     if (!u) {
@@ -170,6 +195,8 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       .filter((c) => !c.rotation.includes(uid))
       .map((c, i) => {
         const r = [...c.rotation, uid]
+        // Chores that don't come every week keep their dates; the newcomer joins the end
+        if ((c.repeat ?? 'weekly') !== 'weekly') return { flat: aptId, col: 'chores', id: c.id, data: { ...c, rotation: r } }
         const k = i % r.length
         return { flat: aptId, col: 'chores', id: c.id, data: { ...c, rotation: [...r.slice(k), ...r.slice(0, k)], anchorWeek: thisWeek } }
       })
@@ -200,14 +227,14 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       const name = normalizeUsername(username)
       if (!/^[a-z0-9_.]{2,24}$/.test(name)) return 'Your username needs 2–24 letters or numbers (dots and underscores are fine).'
       if (!/^\d{4}$/.test(pin)) return 'Your PIN needs exactly 4 digits.'
-      const { count } = await supabase.from('users').select('id', { count: 'exact', head: true })
+      await ensureSession()
       // The PIN is hashed and stored server-side; the app never reads it back
       const { data, error } = await supabase.rpc('sign_up', {
         p_username: name,
         p_display_name: username.trim().replace(/^@/, '').slice(0, 40),
         p_pin: pin,
         p_avatar_url: avatarUrl,
-        p_color: COLORS[(count ?? 0) % COLORS.length],
+        p_color: COLORS[Math.floor(Math.random() * COLORS.length)],
       })
       if (error) return error.code === '23505' ? `@${name} is taken. Try another name or log in.` : error.message
       setLoggedIn(data as string)
@@ -216,6 +243,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
 
     async logIn(username, pin) {
       const name = normalizeUsername(username)
+      await ensureSession()
       const { data, error } = await supabase.rpc('log_in', { p_username: name, p_pin: pin })
       if (error) return error.message
       const res = data as { id?: string; error?: 'no_user' | 'bad_pin' | 'locked' }
@@ -230,6 +258,31 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(ME_KEY)
       setUserId(null)
       setState(emptyState())
+      // Forget this phone's session; a fresh one starts at the next log-in
+      void rpcOrMissing('log_out', {}).then(() => supabase.auth.signOut())
+    },
+
+    async deleteAccount(pin) {
+      const res = await rpcOrMissing<boolean>('delete_account', { p_pin: pin })
+      if (res.missing) return 'Deleting accounts isn’t switched on yet.'
+      if (res.error) return res.error.message
+      if (!res.data) return 'That PIN doesn’t match.'
+      localStorage.removeItem(ME_KEY)
+      setUserId(null)
+      setState(emptyState())
+      await supabase.auth.signOut()
+      return null
+    },
+
+    async deleteApartment(pin) {
+      if (!apartment) return 'No apartment'
+      const res = await rpcOrMissing<boolean>('delete_apartment', { p_id: apartment.id, p_pin: pin })
+      if (res.missing) return 'Deleting apartments isn’t switched on yet.'
+      if (res.error) return res.error.message
+      if (!res.data) return 'That PIN doesn’t match.'
+      setState(emptyState())
+      await load()
+      return null
     },
 
     async updateUser(patch) {
@@ -263,8 +316,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     async requestJoin(raw) {
       if (!user) return 'Not signed in'
       const id = raw.trim().toUpperCase()
-      const { data: apt } = await supabase.from('apartments').select('*').eq('id', id).maybeSingle()
-      if (!apt) return `No apartment with the ID ${id}.`
+      if (!(await apartmentExists(id))) return `No apartment with the ID ${id}.`
       const { data: req, error } = await supabase
         .from('join_requests')
         .upsert({ apartment_id: id, user_id: user.id, status: 'pending', created_at: new Date().toISOString() }, { onConflict: 'apartment_id,user_id' })
@@ -279,9 +331,9 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     async joinByInvite(raw) {
       if (!user) return 'Not signed in'
       const id = raw.trim().toUpperCase()
-      const { data: apt } = await supabase.from('apartments').select('id').eq('id', id).maybeSingle()
+      const exists = await apartmentExists(id)
       clearInvite()
-      if (!apt) return `The invite link points to an apartment that doesn’t exist (${id}).`
+      if (!exists) return `The invite link points to an apartment that doesn’t exist (${id}).`
       const err = await addMember(id, user.id)
       if (err) return err
       notify({ kind: 'member_joined', flat: id, user: user.id })

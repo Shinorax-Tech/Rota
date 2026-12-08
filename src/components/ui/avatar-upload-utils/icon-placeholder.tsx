@@ -1,7 +1,54 @@
 "use client"
 
 import * as React from "react"
-import * as LucideIcons from "lucide-react"
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  FileArchiveIcon,
+  FileIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  FlipHorizontal2Icon,
+  ImageIcon,
+  Loader2Icon,
+  LoaderCircleIcon,
+  MusicIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  RotateCwIcon,
+  ShieldCheckIcon,
+  UploadIcon,
+  VideoIcon,
+  XIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react"
+
+// Only the icons the uploader uses, so the whole icon set isn't bundled
+const LucideIcons: Record<string, React.ComponentType<React.ComponentProps<"svg">>> = {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  FileArchiveIcon,
+  FileIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  FlipHorizontal2Icon,
+  ImageIcon,
+  Loader2Icon,
+  LoaderCircleIcon,
+  MusicIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  RotateCwIcon,
+  ShieldCheckIcon,
+  UploadIcon,
+  VideoIcon,
+  XIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+}
 
 /**
  * Faithful adaptation of shadcn's IconPlaceholder mechanism for this sandbox.
@@ -28,9 +75,7 @@ function IconPlaceholder({
 }: IconPlaceholderProps) {
   const name = lucide
   if (!name) return null
-  const Icon = (
-    LucideIcons as unknown as Record<string, React.ComponentType<React.ComponentProps<"svg">>>
-  )[name]
+  const Icon = LucideIcons[name]
   if (!Icon) return null
   return <Icon {...props} />
 }

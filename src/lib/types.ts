@@ -36,8 +36,12 @@ export type Chore = {
   rotation: string[]
   /** Monday (yyyy-MM-dd) of the week when rotation[0] had the chore */
   anchorWeek: string
+  /** How often it comes round. Missing means weekly (older chores). */
+  repeat?: Repeat
   createdAt: number
 }
+
+export type Repeat = 'weekly' | 'fortnightly' | 'monthly'
 
 /** A recurring chore marked done for one week. id = `${choreId}_${weekKey}` */
 export type Completion = {

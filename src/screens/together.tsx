@@ -186,7 +186,7 @@ function Shopping() {
         const item = state.shopping.find((s) => s.id === id)
         if (item) void toggleShopping(item, done)
       }}
-      onClearDone={() => items.filter((s) => s.done).forEach((s) => void removeShopping(s.id))}
+      onClearDone={() => void removeShopping(items.filter((s) => s.done))}
     />
   )
 }
@@ -239,7 +239,7 @@ function Money() {
               </div>
               <span className="text-sm font-semibold tabular-nums">{euro(e.amount)}</span>
               {e.paidBy === me?.id && (
-                <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" aria-label="Delete" onClick={() => void removeExpense(e.id)}>
+                <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" aria-label="Delete" onClick={() => void removeExpense(e)}>
                   <Trash2 className="size-4" />
                 </Button>
               )}

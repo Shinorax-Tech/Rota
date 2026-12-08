@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import { WelcomeScreen } from '@/components/ui/onboarding-welcome-screen'
 import { OnboardingForm } from '@/components/ui/onboarding-form'
 import { MessageLoading } from '@/components/ui/message-loading'
+import { FullPageLoading } from '@/components/app/full-page-loading'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { ImageCropper } from '@/components/ui/avatar-upload-utils/image-cropper'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { normalizeUsername, useFlat } from '@/lib/store'
-import { supabase, uploadAvatar } from '@/lib/supabase'
+import { rpcOrMissing, supabase, uploadAvatar } from '@/lib/supabase'
 
 const SEEN = 'flat-tasks:seen-welcome'
 const WELCOME_IMG = '/art-welcome.svg'
@@ -23,17 +24,6 @@ const Link = ({ onClick, children }: { onClick: () => void; children: React.Reac
     {children}
   </button>
 )
-
-export function FullPageLoading({ label }: { label?: string }) {
-  return (
-    <div className="grid min-h-svh place-items-center" aria-label={label ?? 'Loading'}>
-      <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
-        <MessageLoading />
-        {label}
-      </div>
-    </div>
-  )
-}
 
 /* ─── Signed out: welcome → create account / log in ─────────────────────── */
 
@@ -181,7 +171,10 @@ function LogIn({ onCreate }: { onCreate: () => void }) {
           // Show the person's avatar as soon as the username matches
           window.clearTimeout(lookup.current)
           lookup.current = window.setTimeout(async () => {
-            const { data } = await supabase.from('users').select('display_name, avatar_url, color').eq('username', normalizeUsername(v)).maybeSingle()
+            const name = normalizeUsername(v)
+            const res = await rpcOrMissing<{ display_name: string; avatar_url: string | null; color: string } | null>('public_profile', { p_username: name })
+            if (!res.missing) return setFound(res.data ?? null)
+            const { data } = await supabase.from('users').select('display_name, avatar_url, color').eq('username', name).maybeSingle()
             setFound(data)
           }, 300)
         }}

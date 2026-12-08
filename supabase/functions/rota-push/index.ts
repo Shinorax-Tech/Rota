@@ -66,13 +66,27 @@ function berlinToday() {
 }
 const weeksBetween = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / (7 * 86400000))
 
-type Chore = { id: string; title: string; dueWeekday: number; rotation: string[]; anchorWeek: string }
+type Chore = { id: string; title: string; dueWeekday: number; rotation: string[]; anchorWeek: string; repeat?: 'weekly' | 'fortnightly' | 'monthly' }
+
+/** Same rule as the app's turnIn(): which turn falls in this week, or null when the chore isn't due */
+function turnIn(chore: Chore, weekKey: string): number | null {
+  const n = weeksBetween(weekKey, chore.anchorWeek)
+  const repeat = chore.repeat ?? 'weekly'
+  if (repeat === 'weekly') return n
+  if (repeat === 'fortnightly') return n % 2 === 0 ? n / 2 : null
+  const dueOf = (wk: string) => new Date(Date.parse(`${wk}T00:00:00Z`) + (chore.dueWeekday - 1) * 86400000)
+  const monthNo = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth()
+  const due = dueOf(weekKey)
+  if (due.getUTCDate() > 7) return null
+  const anchorDue = dueOf(chore.anchorWeek)
+  return monthNo(due) - (monthNo(anchorDue) + (anchorDue.getUTCDate() > 7 ? 1 : 0))
+}
 
 /** Same rule as the app: rotate through the people who are home, then apply accepted swaps */
 function assignee(chore: Chore, home: Set<string>, weekKey: string, swaps: Array<{ choreId: string; weekKey: string; from: string; to: string; status: string }>) {
   const order = chore.rotation.filter((id) => home.has(id))
-  if (!order.length) return undefined
-  const n = weeksBetween(weekKey, chore.anchorWeek)
+  const n = turnIn(chore, weekKey)
+  if (!order.length || n === null) return undefined
   let who = order[((n % order.length) + order.length) % order.length]
   const swap = swaps.find((s) => s.choreId === chore.id && s.weekKey === weekKey && s.status === 'accepted' && s.from === who)
   if (swap) who = swap.to

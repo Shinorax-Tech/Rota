@@ -11,6 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { OtpInput } from '@/components/ui/otp-input'
+import { DestructiveButton } from '@/components/ui/destructive-button'
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
 import { useFlat } from '@/lib/store'
 import { avatarAdapter } from '@/lib/supabase'
@@ -115,7 +117,7 @@ export function HouseScreen() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Who’s home</CardTitle>
-          <CardDescription>Switch someone to Away and the weekly chores rotate between the rest. Admins accept join requests and can make others admin.</CardDescription>
+          <CardDescription>Switch someone to Away and the chores rotate between the rest. Admins accept join requests and can make others admin.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col divide-y pt-0">
           {state.members.map((m) => (
@@ -231,6 +233,71 @@ export function HouseScreen() {
       <Button variant="outline" size="lg" onClick={logout}>
         <LogOut className="mr-2 size-4" /> Log out
       </Button>
+
+      <DangerZone isCreator={apartment.admin_id === user.id} apartmentName={apartment.name} />
     </div>
+  )
+}
+
+/** Delete apartment (its creator only) and delete account, each confirmed with the PIN */
+function DangerZone({ isCreator, apartmentName }: { isCreator: boolean; apartmentName: string }) {
+  const { deleteAccount, deleteApartment } = useFlat()
+  const [what, setWhat] = useState<'apartment' | 'account' | null>(null)
+  const [pin, setPin] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const open = (w: 'apartment' | 'account') => {
+    setPin('')
+    setError(null)
+    setWhat(w)
+  }
+  const text =
+    what === 'apartment'
+      ? `This deletes ${apartmentName} for everyone: chores, history, shopping and money. Flatmates stay signed up but leave the apartment.`
+      : isCreator
+        ? 'This deletes your account and your history. Your apartment passes to another flatmate, or is deleted if you live there alone.'
+        : 'This deletes your account and takes you out of the apartment and every chore rotation.'
+
+  return (
+    <>
+      <div className="flex flex-col items-center gap-1 pt-2">
+        {isCreator && <DestructiveButton onClick={() => open('apartment')}>Delete apartment</DestructiveButton>}
+        <DestructiveButton onClick={() => open('account')}>Delete account</DestructiveButton>
+      </div>
+      <Drawer open={!!what} onOpenChange={(o) => !o && !busy && setWhat(null)}>
+        <DrawerContent>
+          <div className="mx-auto w-full max-w-md">
+            <DrawerHeader className="text-center">
+              <DrawerTitle>{what === 'apartment' ? `Delete ${apartmentName}?` : 'Delete your account?'}</DrawerTitle>
+              <DrawerDescription>{text} This can’t be undone.</DrawerDescription>
+            </DrawerHeader>
+            <form
+              className="flex flex-col items-center gap-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                if (pin.length !== 4 || !what) return
+                setBusy(true)
+                const err = what === 'apartment' ? await deleteApartment(pin) : await deleteAccount(pin)
+                setBusy(false)
+                if (err) return setError(err)
+                setWhat(null)
+              }}
+            >
+              <Label htmlFor="danger-pin">Type your PIN to confirm</Label>
+              <OtpInput id="danger-pin" length={4} mask value={pin} status={error ? 'error' : 'idle'} message={error ?? undefined} onValueChange={(v) => {
+                setPin(v)
+                setError(null)
+              }} />
+              <Button type="submit" size="lg" variant="destructive" className="h-12 w-full" disabled={pin.length !== 4 || busy}>
+                {busy ? <MessageLoading /> : what === 'apartment' ? 'Delete apartment' : 'Delete account'}
+              </Button>
+              <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={() => setWhat(null)}>
+                Keep it
+              </Button>
+            </form>
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </>
   )
 }

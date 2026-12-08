@@ -2,7 +2,8 @@ import { useFlat } from './store'
 import { newId } from './supabase'
 import { notify } from './push'
 import { startOfISOWeek } from 'date-fns'
-import { dayKey, isDone, itemsForWeek, type WeekItem } from './rotation'
+import { dayKey, isDone, itemsForWeek, itemTitle, type WeekItem } from './rotation'
+import { undoToast } from '@/components/ui/toast1'
 import type { Chore, Expense, OneOffTask, ReactionItem, ShoppingItem, Swap } from './types'
 
 export function useActions() {
@@ -23,6 +24,10 @@ export function useActions() {
         const t = item.task
         await put('tasks', done ? { ...t, done, doneBy: myId, doneAt: Date.now() } : { ...t, done, doneBy: '', doneAt: 0 })
       }
+      if (done)
+        undoToast(`Ticked ${itemTitle(item)}`, () =>
+          void (item.kind === 'chore' ? remove('completions', item.key) : put('tasks', item.task)),
+        )
       // Ticked my last job of this week: tell the others (once, the sender double-checks)
       const week = startOfISOWeek(new Date())
       if (done && item.assignee === myId && item.date >= week) {
@@ -42,7 +47,6 @@ export function useActions() {
       }
       await put('tasks', task)
     },
-    deleteTask: (id: string) => remove('tasks', id),
 
     /** Ask a flatmate to take my chore this week */
     async askSwap(item: Extract<WeekItem, { kind: 'chore' }>, to: string) {
@@ -81,16 +85,29 @@ export function useActions() {
     },
     toggleShopping: (item: ShoppingItem, done: boolean) =>
       put('shopping', done ? { ...item, done, doneBy: myId, doneAt: Date.now() } : { ...item, done, doneBy: undefined, doneAt: undefined }),
-    removeShopping: (id: string) => remove('shopping', id),
+    /** Removes shopping items, with one Undo for all of them */
+    async removeShopping(items: ShoppingItem[]) {
+      if (!items.length) return
+      await Promise.all(items.map((i) => remove('shopping', i.id)))
+      undoToast(items.length === 1 ? `Removed ${items[0].label}` : `Cleared ${items.length} items`, () =>
+        items.forEach((i) => void put('shopping', i)),
+      )
+    },
 
     async addExpense(e: Omit<Expense, 'id' | 'at'>) {
       const id = newId()
       await put('expenses', { ...e, id, at: Date.now() })
       notify({ kind: 'expense', flat, id })
     },
-    removeExpense: (id: string) => remove('expenses', id),
+    async removeExpense(e: Expense) {
+      await remove('expenses', e.id)
+      undoToast(`Deleted ${e.title}`, () => void put('expenses', e))
+    },
     saveChore: (chore: Chore) => put('chores', chore),
-    deleteChore: (id: string) => remove('chores', id),
+    async deleteChore(chore: Chore) {
+      await remove('chores', chore.id)
+      undoToast(`Deleted ${chore.title}`, () => void put('chores', chore))
+    },
     newId,
   }
 }
