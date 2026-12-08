@@ -9,6 +9,16 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
+// After a new deploy, an app left open still points at the old files. If one of them
+// is gone, load the new version instead of showing a blank screen (once a minute at most).
+window.addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('rota:reloaded-for-update') ?? 0)
+  if (Date.now() - last < 60000) return
+  e.preventDefault()
+  sessionStorage.setItem('rota:reloaded-for-update', String(Date.now()))
+  location.reload()
+})
+
 // Installable PWA + push reminders: register the service worker (also on localhost)
 if ('serviceWorker' in navigator) {
   // When a new version of Rota is deployed, the new service worker takes over and the

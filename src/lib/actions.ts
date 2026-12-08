@@ -96,7 +96,7 @@ export function useActions() {
 
     async addExpense(e: Omit<Expense, 'id' | 'at'>) {
       const id = newId()
-      await put('expenses', { ...e, id, at: Date.now() })
+      await put('expenses', { ...e, id, at: Date.now(), addedBy: myId })
       notify({ kind: 'expense', flat, id })
     },
     async removeExpense(e: Expense) {

@@ -43,3 +43,8 @@ export function undoToast(title: string, onUndo: () => void, description?: strin
     },
   });
 }
+
+/** Same pill, no action: tells people a save didn't reach the server */
+export function errorToast(title: string, description?: string) {
+  toast(title, { description, id: title });
+}

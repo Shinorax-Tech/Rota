@@ -32,6 +32,14 @@ const ago = (t: number) =>
         .replace(/ hours?/, 'h')
         .replace(/ days?/, 'd')
         .replace(/ months?/, 'mo')
+/** "12,50", "12.50", "1.234,56" and "1,234.56" all work: the last separator is the decimal one */
+function parseCents(raw: string) {
+  const s = raw.trim()
+  const last = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'))
+  const decimals = last >= 0 && s.length - last - 1 <= 2 ? s.slice(last + 1) : ''
+  const whole = (decimals || last === s.length - 1 ? s.slice(0, last) : s).replace(/[.,]/g, '')
+  return Math.round(Number(`${whole || '0'}.${decimals || '0'}`) * 100)
+}
 const euro = (cents: number) => (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
 
 export function TogetherScreen() {
@@ -238,7 +246,7 @@ function Money() {
                 </p>
               </div>
               <span className="text-sm font-semibold tabular-nums">{euro(e.amount)}</span>
-              {e.paidBy === me?.id && (
+              {(e.paidBy === me?.id || e.addedBy === me?.id || (e.kind === 'settle' && e.split[0] === me?.id)) && (
                 <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" aria-label="Delete" onClick={() => void removeExpense(e)}>
                   <Trash2 className="size-4" />
                 </Button>
@@ -286,7 +294,7 @@ function AddExpenseDrawer({ open, onOpenChange, onSave }: { open: boolean; onOpe
   const [amount, setAmount] = useState('')
   const [paidBy, setPaidBy] = useState(me?.id ?? '')
   const [split, setSplit] = useState<string[]>(() => state.members.map((m) => m.id))
-  const cents = Math.round(parseFloat(amount.replace(',', '.')) * 100)
+  const cents = parseCents(amount)
   const valid = title.trim() && cents > 0 && cents < 10_000_000 && split.length > 0 && paidBy
 
   const reset = () => {

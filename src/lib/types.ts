@@ -101,6 +101,8 @@ export type Expense = {
   /** expense: who shares it (paidBy included if they share). settle: [the person paid back] */
   split: string[]
   at: number
+  /** Who typed it in (may differ from paidBy). Missing on older entries. */
+  addedBy?: string
 }
 
 /** The kinds of push notification people can switch on and off */

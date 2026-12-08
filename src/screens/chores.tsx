@@ -82,7 +82,7 @@ export function ChoresScreen() {
               </p>
               <div className="mt-auto flex items-center justify-between pt-3">
                 <div className="flex -space-x-2">
-                  {chore.rotation.map((id) => {
+                  {chore.rotation.filter((id) => state.members.some((x) => x.id === id)).map((id) => {
                     const m = state.members.find((x) => x.id === id)
                     return <MemberAvatar key={id} member={m} className={`size-7 ring-2 ring-white/70 ${m?.away ? 'opacity-30' : ''}`} />
                   })}
@@ -126,14 +126,15 @@ function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }
   // Show the rotation starting from whoever has it next (this week for weekly chores), so "top = next turn"
   const current = assigneeFor(initial, state.members, nextDueWeek(initial, thisWeek))
   const startAt = Math.max(0, initial.rotation.indexOf(current ?? ''))
-  const ordered = [...initial.rotation.slice(startAt), ...initial.rotation.slice(0, startAt)]
+  const isMember = (id: string) => state.members.some((m) => m.id === id)
+  const ordered = [...initial.rotation.slice(startAt), ...initial.rotation.slice(0, startAt)].filter(isMember)
   const missing = state.members.map((m) => m.id).filter((id) => !ordered.includes(id))
 
   const [title, setTitle] = useState(initial.title)
   const [day, setDay] = useState(String(initial.dueWeekday))
   const [repeat, setRepeat] = useState<RepeatKind>(initial.repeat ?? 'weekly')
   const [order, setOrder] = useState<string[]>([...ordered, ...missing])
-  const [included, setIncluded] = useState<Set<string>>(new Set(initial.id ? initial.rotation : order))
+  const [included, setIncluded] = useState<Set<string>>(new Set(initial.id ? initial.rotation.filter(isMember) : order))
 
   const move = (i: number, d: -1 | 1) =>
     setOrder((o) => {

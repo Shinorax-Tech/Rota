@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { COLORS, ensureSession, newApartmentId, rpcOrMissing, supabase } from '../supabase'
 import { starterChores } from '../starter'
+import { errorToast } from '@/components/ui/toast1'
 import { notify } from '../push'
 import { weekKeyOf } from '../rotation'
 import { EXTRA_COLS, emptyState, type Apartment, type Chore, type FlatState, type ExtraCollection, type ItemCollection, type JoinRequest, type Member, type User } from '../types'
@@ -156,6 +157,13 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     timer.current = window.setTimeout(() => void load(), 250)
   }, [load])
 
+  /** A change didn't reach the database: say so and show what is really saved */
+  const saveFailed = (error: { message: string }) => {
+    console.error('Save failed', error)
+    errorToast('That didn’t save', navigator.onLine ? 'Try again in a moment.' : 'You’re offline. Try again when you’re back online.')
+    reloadSoon()
+  }
+
   useEffect(() => {
     void load()
     if (!userId) return
@@ -304,7 +312,8 @@ export function FlatProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.from('apartments').insert({ id, name: name.trim(), admin_id: user.id })
         if (error?.code === '23505') continue
         if (error) return error.message
-        await supabase.from('apartment_members').insert({ apartment_id: id, user_id: user.id, role: 'admin' })
+        const member = await supabase.from('apartment_members').insert({ apartment_id: id, user_id: user.id, role: 'admin' })
+        if (member.error) return member.error.message
         await supabase.from('flat_items').insert(starterChores(user.id).map((c) => ({ flat: id, col: 'chores', id: c.id, data: c })))
         clearInvite()
         await load()
@@ -349,7 +358,14 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     },
 
     async answerRequest(req, accept) {
-      if (accept && !(await addMember(req.apartment_id, req.user_id))) notify({ kind: 'member_joined', flat: req.apartment_id, user: req.user_id })
+      if (accept) {
+        const err = await addMember(req.apartment_id, req.user_id)
+        if (err) {
+          errorToast('Couldn’t add them', err)
+          return load()
+        }
+        notify({ kind: 'member_joined', flat: req.apartment_id, user: req.user_id })
+      }
       await supabase.from('join_requests').update({ status: accept ? 'approved' : 'declined' }).eq('id', req.id)
       await load()
     },
@@ -380,13 +396,14 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       setState((s) => ({ ...s, [col]: [...(s[col] as Array<{ id: string }>).filter((x) => x.id !== item.id), item] }))
       const table = tableFor(col)
       const { error } = await supabase.from(table).upsert({ flat: apartment.id, col, id: item.id, data: item, updated_at: new Date().toISOString() })
-      if (error) console.error('Save failed', error)
+      if (error) saveFailed(error)
     },
 
     async remove(col, id) {
       if (!apartment) return
       setState((s) => ({ ...s, [col]: (s[col] as Array<{ id: string }>).filter((x) => x.id !== id) }))
-      await supabase.from(tableFor(col)).delete().match({ flat: apartment.id, col, id })
+      const { error } = await supabase.from(tableFor(col)).delete().match({ flat: apartment.id, col, id })
+      if (error) saveFailed(error)
     },
   }
 
