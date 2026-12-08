@@ -235,7 +235,7 @@ create policy "members read" on public.apartment_members for select to authentic
 drop policy if exists "members add" on public.apartment_members;
 create policy "members add" on public.apartment_members for insert to authenticated with check (
   (user_id = rota_uid() and role = 'member')
-  or (user_id = rota_uid() and role = 'admin' and exists (select 1 from apartments a where a.id = apartment_id and a.admin_id = rota_uid()))
+  or (user_id = rota_uid() and role = 'admin' and is_flat_admin(apartment_id))
   or (is_flat_admin(apartment_id) and exists (select 1 from join_requests r where r.apartment_id = apartment_members.apartment_id and r.user_id = apartment_members.user_id))
 );
 drop policy if exists "members update" on public.apartment_members;
