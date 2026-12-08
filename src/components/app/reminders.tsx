@@ -4,12 +4,12 @@ import { SettingsSwitches, type NotificationSetting, type SettingsValue } from '
 import { useInstall } from '@/components/app/install-prompt'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { VerifyIdentity3 } from '@/components/ui/verify-identity-3'
-import { pushState, turnOffPush, turnOnPush, type PushState } from '@/lib/push'
+import { pushState, resyncPush, turnOffPush, turnOnPush, type PushState } from '@/lib/push'
 import { useFlat } from '@/lib/store'
 import { DEFAULT_PREFS, type NotifyKind, type NotifyPrefs } from '@/lib/types'
 
-/** When we last asked; we ask again after a few days, not on every open */
-const ASKED_KEY = 'rota:reminders-asked'
+/** When we last asked this account; we ask again after a few days, not on every open */
+const askedKey = (userId?: string) => `rota:reminders-asked:${userId ?? ''}`
 const ASK_AGAIN_MS = 4 * 86400000
 
 export function usePush() {
@@ -17,6 +17,10 @@ export function usePush() {
   const [state, setState] = useState<PushState | 'loading'>('loading')
   const refresh = useCallback(() => void pushState().then(setState), [])
   useEffect(refresh, [refresh])
+  // Already allowed on this phone (e.g. an earlier account or install): link it to this account
+  useEffect(() => {
+    if (state === 'on' && user) void resyncPush(user.id).catch(() => {})
+  }, [state, user?.id])
   const turnOn = async () => {
     if (!user) return 'Not signed in'
     try {
@@ -44,6 +48,8 @@ export function usePush() {
 export function RemindersPopup() {
   const push = usePush()
   const install = useInstall()
+  const { user } = useFlat()
+  const ASKED_KEY = askedKey(user?.id)
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -55,7 +61,7 @@ export function RemindersPopup() {
     if (Date.now() - last < ASK_AGAIN_MS) return
     const t = setTimeout(() => setOpen(true), 1800)
     return () => clearTimeout(t)
-  }, [push.state, install.showing])
+  }, [push.state, install.showing, ASKED_KEY])
 
   const close = () => {
     localStorage.setItem(ASKED_KEY, String(Date.now()))
@@ -112,7 +118,7 @@ export function NotificationSettings() {
   const prefs: NotifyPrefs = { ...DEFAULT_PREFS, ...state.prefs.find((p) => p.id === me?.id), id: me?.id ?? '' }
   const on = push.state === 'on' && prefs.master
   const key = ROWS.map((r) => (prefs[r.id] ? 1 : 0)).join('')
-  const settings = useMemo(() => ROWS.map((r) => ({ ...r, enabled: prefs[r.id] })), [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const settings = useMemo(() => ROWS.map((r) => ({ ...r, enabled: prefs[r.id] })), [key])
 
   if (push.state === 'loading') return null
   const description =

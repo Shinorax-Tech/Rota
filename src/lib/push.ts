@@ -54,6 +54,18 @@ export async function turnOnPush(userId: string): Promise<PushState> {
   return 'on'
 }
 
+/**
+ * A phone that already allowed notifications keeps its subscription across sign-ups,
+ * reinstalls and account changes. Save it for whoever is signed in now, so the
+ * reminders reach the right account without asking again.
+ */
+export async function resyncPush(userId: string) {
+  if (!pushSupported() || Notification.permission !== 'granted') return
+  const reg = await navigator.serviceWorker.getRegistration()
+  const sub = await reg?.pushManager.getSubscription()
+  if (sub) await supabase.rpc('save_push_sub', { p_user_id: userId, p_sub: sub.toJSON() })
+}
+
 export async function turnOffPush() {
   const reg = await navigator.serviceWorker.getRegistration()
   const sub = await reg?.pushManager.getSubscription()
