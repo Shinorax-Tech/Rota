@@ -43,6 +43,10 @@ interface OnboardingFormProps {
   isSubmitting?: boolean;
   error?: string | null;
   footer?: React.ReactNode;
+  /** Shown at the top of the card, above the title */
+  header?: React.ReactNode;
+  /** Shown under the field, e.g. a warning about what was typed */
+  notice?: React.ReactNode;
 }
 
 const OnboardingForm = React.forwardRef<HTMLDivElement, OnboardingFormProps>(
@@ -71,6 +75,8 @@ const OnboardingForm = React.forwardRef<HTMLDivElement, OnboardingFormProps>(
       isSubmitting = false,
       error,
       footer,
+      header,
+      notice,
     },
     ref
   ) => {
@@ -116,6 +122,7 @@ const OnboardingForm = React.forwardRef<HTMLDivElement, OnboardingFormProps>(
         )}
 
         <div className="space-y-6 p-6 text-center sm:p-8">
+          {header && <motion.div variants={FADE_UP_ANIMATION_VARIANTS}>{header}</motion.div>}
           {/* Main title and description */}
           <motion.div variants={FADE_UP_ANIMATION_VARIANTS} className="space-y-2">
             <h1 className="text-[1.75rem] font-semibold tracking-tight text-foreground">{title}</h1>
@@ -174,6 +181,7 @@ const OnboardingForm = React.forwardRef<HTMLDivElement, OnboardingFormProps>(
                   <OtpInput id="pin" length={4} mask value={pin} onValueChange={setPin} />
                 </div>
               )}
+              {notice}
               {error && <p role="alert" className="text-left text-sm text-destructive">{error}</p>}
             </motion.div>
 

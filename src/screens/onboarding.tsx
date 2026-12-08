@@ -8,6 +8,9 @@ import { MemberAvatar } from '@/components/app/member-avatar'
 import { ImageCropper } from '@/components/ui/avatar-upload-utils/image-cropper'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { ActionAlert, ActionAlertContent, ActionAlertDescription, ActionAlertTitle } from '@/components/ui/alert-action'
+import { TriangleAlert } from 'lucide-react'
 import { normalizeUsername, useFlat } from '@/lib/store'
 import { rpcOrMissing, supabase, uploadAvatar } from '@/lib/supabase'
 
@@ -193,7 +196,9 @@ function LogIn({ onCreate }: { onCreate: () => void }) {
 
 export function NoApartment() {
   const { user, invite, myRequest, joinByInvite, logout } = useFlat()
-  const [mode, setMode] = useState<'create' | 'join'>('create')
+  // Most people arrive to join a flat someone already made, so that comes first
+  const [mode, setMode] = useState<Mode>('join')
+  const [joinId, setJoinId] = useState('')
   const [inviteError, setInviteError] = useState<string | null>(null)
   const started = useRef(false)
 
@@ -209,30 +214,129 @@ export function NoApartment() {
   if (myRequest?.status === 'pending') return <Waiting />
 
   const who = { name: user?.display_name ?? '', color: user?.color ?? '#0d9488', avatarUrl: user?.avatar_url }
-  const footer = (
-    <div className="flex flex-col items-center gap-1">
-      <Link onClick={() => setMode(mode === 'create' ? 'join' : 'create')}>
-        {mode === 'create' ? 'Got an apartment ID? Join instead' : 'Start a new apartment instead'}
-      </Link>
-      <Link onClick={logout}>Log out</Link>
-    </div>
+  const header = (
+    <SegmentedControl
+      aria-label="Join or start a flat"
+      stretch
+      value={mode}
+      onValueChange={setMode}
+      options={[
+        { value: 'join', label: 'Join a flat' },
+        { value: 'create', label: 'Start a new flat' },
+      ]}
+    />
   )
+  const footer = <Link onClick={logout}>Log out</Link>
+  const note = inviteError ?? (myRequest?.status === 'declined' ? 'Your last join request was declined.' : null)
 
   return (
     <Page>
       {mode === 'create' ? (
-        <CreateApartment who={who} footer={footer} note={inviteError ?? (myRequest?.status === 'declined' ? 'Your last join request was declined.' : null)} />
+        <CreateApartment
+          who={who}
+          header={header}
+          footer={footer}
+          note={note}
+          onJoinInstead={(id) => {
+            setJoinId(id)
+            setMode('join')
+          }}
+        />
       ) : (
-        <JoinApartment who={who} footer={footer} />
+        <JoinApartment key={joinId} who={who} header={header} footer={footer} defaultId={joinId} note={note} />
       )}
     </Page>
   )
 }
 
+type Mode = 'join' | 'create'
 type Who = { name: string; color: string; avatarUrl?: string | null }
 
-function CreateApartment({ who, footer, note }: { who: Who; footer: React.ReactNode; note: string | null }) {
+/** A flat name that is really a 6-character apartment ID, e.g. "4URMUC" */
+function looksLikeApartmentId(name: string) {
+  const v = name.trim()
+  return /^[A-Za-z0-9]{6}$/.test(v) && (/[0-9]/.test(v) || v === v.toUpperCase())
+}
+
+function CreateApartment({
+  who,
+  header,
+  footer,
+  note,
+  onJoinInstead,
+}: {
+  who: Who
+  header: React.ReactNode
+  footer: React.ReactNode
+  note: string | null
+  onJoinInstead: (id: string) => void
+}) {
   const { createApartment } = useFlat()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(note)
+  const [name, setName] = useState('')
+  const suspicious = looksLikeApartmentId(name)
+  const id = name.trim().toUpperCase()
+  return (
+    <OnboardingForm
+      imageSrc={BANNER_IMG}
+      avatarSrc={who.avatarUrl}
+      avatarFallback={who.name.slice(0, 1).toUpperCase()}
+      avatarColor={who.color}
+      avatarTitle={`Hi ${who.name}!`}
+      avatarHint="You’ll be the admin"
+      header={header}
+      title="Start a new flat"
+      description="Only do this if nobody in your flat uses Rota yet. Give it a name and you’ll get an ID and invite link to share."
+      inputPlaceholder="Flat name, e.g. Pinneberg WG"
+      inputIcon="home"
+      onValueChange={setName}
+      notice={
+        suspicious && (
+          <ActionAlert
+            variant="warning"
+            layout="complex"
+            icon={<TriangleAlert className="size-4" aria-hidden="true" />}
+          >
+            <ActionAlertContent>
+              <ActionAlertTitle>“{name.trim()}” looks like an apartment ID</ActionAlertTitle>
+              <ActionAlertDescription>
+                If a flatmate gave you this code, join their flat instead of starting a new one.
+              </ActionAlertDescription>
+              <Button type="button" size="sm" className="mt-2" onClick={() => onJoinInstead(id)}>
+                Join flat {id} instead
+              </Button>
+            </ActionAlertContent>
+          </ActionAlert>
+        )
+      }
+      buttonText={suspicious ? 'Start a new flat anyway' : 'Start a new flat'}
+      isSubmitting={busy}
+      error={error}
+      onSubmit={async (value) => {
+        setBusy(true)
+        setError(await createApartment(value))
+        setBusy(false)
+      }}
+      footer={footer}
+    />
+  )
+}
+
+function JoinApartment({
+  who,
+  header,
+  footer,
+  defaultId,
+  note,
+}: {
+  who: Who
+  header: React.ReactNode
+  footer: React.ReactNode
+  defaultId: string
+  note: string | null
+}) {
+  const { requestJoin } = useFlat()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(note)
   return (
@@ -242,40 +346,13 @@ function CreateApartment({ who, footer, note }: { who: Who; footer: React.ReactN
       avatarFallback={who.name.slice(0, 1).toUpperCase()}
       avatarColor={who.color}
       avatarTitle={`Hi ${who.name}!`}
-      avatarHint="You’ll be the admin"
-      title="Create your apartment"
-      description="Give it a name. You’ll get an ID and an invite link for your flatmates."
-      inputPlaceholder="e.g. Pinneberg WG"
-      inputIcon="home"
-      buttonText="Create apartment"
-      isSubmitting={busy}
-      error={error}
-      onSubmit={async (name) => {
-        setBusy(true)
-        setError(await createApartment(name))
-        setBusy(false)
-      }}
-      footer={footer}
-    />
-  )
-}
-
-function JoinApartment({ who, footer }: { who: Who; footer: React.ReactNode }) {
-  const { requestJoin } = useFlat()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  return (
-    <OnboardingForm
-      imageSrc={BANNER_IMG}
-      avatarSrc={who.avatarUrl}
-      avatarFallback={who.name.slice(0, 1).toUpperCase()}
-      avatarColor={who.color}
-      avatarTitle={`Hi ${who.name}!`}
       avatarHint="The admin will get your request"
-      title="Join an apartment"
-      description="Type the 6-character apartment ID your flatmate gave you."
+      header={header}
+      title="Join your flat"
+      description="Type the 6-character apartment ID your flatmate gave you. You’ll find it on their House tab."
       inputPlaceholder="Apartment ID, e.g. K7Q2MX"
       inputIcon="hash"
+      defaultValue={defaultId}
       inputFormat={(v) => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)}
       buttonText="Ask to join"
       isSubmitting={busy}
