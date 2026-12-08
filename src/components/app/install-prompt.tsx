@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { Download, Plus, Share } from 'lucide-react'
+import { Download, EllipsisVertical, Plus, Share, Smartphone } from 'lucide-react'
 import { Logo, Wordmark } from '@/components/app/brand'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
@@ -7,7 +7,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, D
 /** Chrome/Android's install event (not in the TS DOM types) */
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
-const DISMISSED = 'flat-tasks:install-dismissed'
+// Closed during this visit; it shows again next time the app is opened in the browser
+const DISMISSED = 'rota:install-dismissed'
 
 // The install event can fire before React mounts, so catch it at module load
 let deferred: InstallEvent | null = null
@@ -30,6 +31,16 @@ const isStandalone = () =>
 // iPadOS reports itself as a Mac, so also check for touch
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 
+/** Android Chrome can tell us when Rota is already installed (needs related_applications in the manifest) */
+async function installedElsewhere() {
+  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> }
+  try {
+    return ((await nav.getInstalledRelatedApps?.()) ?? []).length > 0
+  } catch {
+    return false
+  }
+}
+
 type InstallCtx = { canInstall: boolean; open: () => void; showing: boolean }
 const Ctx = createContext<InstallCtx>({ canInstall: false, open: () => {}, showing: false })
 export const useInstall = () => useContext(Ctx)
@@ -38,9 +49,16 @@ export const useInstall = () => useContext(Ctx)
 export function InstallProvider({ children }: { children: ReactNode }) {
   const [, rerender] = useState(0)
   const [show, setShow] = useState(false)
+  const [installed, setInstalled] = useState(false)
   const ios = isIOS()
   const standalone = isStandalone()
-  const canInstall = !standalone && (ios || !!deferred)
+  // Every visit in the browser, iPhone or Android; never inside the installed app
+  // (desktop browsers only when they offer a one-tap install)
+  const canInstall = !standalone && !installed && (ios || /Android/i.test(navigator.userAgent) || !!deferred)
+
+  useEffect(() => {
+    if (!standalone && !ios) void installedElsewhere().then(setInstalled)
+  }, [standalone, ios])
 
   useEffect(() => {
     const l = () => rerender((n) => n + 1)
@@ -48,15 +66,15 @@ export function InstallProvider({ children }: { children: ReactNode }) {
     return () => void listeners.delete(l)
   }, [])
 
-  // First visit: open once after a short pause, unless dismissed before
+  // Each visit: open after a short pause, unless closed earlier in this visit
   useEffect(() => {
-    if (!canInstall || localStorage.getItem(DISMISSED)) return
+    if (!canInstall || sessionStorage.getItem(DISMISSED)) return
     const t = setTimeout(() => setShow(true), 1500)
     return () => clearTimeout(t)
   }, [canInstall])
 
   const close = useCallback(() => {
-    localStorage.setItem(DISMISSED, '1')
+    sessionStorage.setItem(DISMISSED, '1')
     setShow(false)
   }, [])
 
@@ -94,6 +112,19 @@ export function InstallProvider({ children }: { children: ReactNode }) {
                   Tap <b>Add</b> in the top corner
                 </Step>
               </ol>
+            ) : !deferred ? (
+              // Android without the one-tap install (e.g. a private tab): the manual way
+              <ol className="flex flex-col gap-3 px-4">
+                <Step n={1} icon={<EllipsisVertical className="size-5" />}>
+                  Tap the <b>⋮</b> menu in the top corner of Chrome
+                </Step>
+                <Step n={2} icon={<Smartphone className="size-5" />}>
+                  Tap <b>Add to Home screen</b> or <b>Install app</b>
+                </Step>
+                <Step n={3} icon={<span className="text-sm font-semibold">Add</span>}>
+                  Tap <b>Install</b> to confirm
+                </Step>
+              </ol>
             ) : null}
 
             <DrawerFooter>
@@ -102,8 +133,8 @@ export function InstallProvider({ children }: { children: ReactNode }) {
                   <Download className="mr-2 size-4" /> Install Rota
                 </Button>
               )}
-              <Button variant={ios ? 'default' : 'ghost'} size="lg" className="h-12" onClick={close}>
-                {ios ? 'Got it' : 'Not now'}
+              <Button variant={ios || !deferred ? 'default' : 'ghost'} size="lg" className="h-12" onClick={close}>
+                {ios || !deferred ? 'Got it' : 'Not now'}
               </Button>
             </DrawerFooter>
           </div>

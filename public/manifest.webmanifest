@@ -34,5 +34,11 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://rota-task.netlify.app/manifest.webmanifest"
+    }
   ]
 }
