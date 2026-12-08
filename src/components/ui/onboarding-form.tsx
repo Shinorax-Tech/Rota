@@ -4,7 +4,7 @@
 // - optional hint under the first field
 // - error line, footer slot, and MessageLoading instead of a spinner
 import * as React from "react";
-import { motion, type Variants } from "framer-motion";
+import { motion, type Variants } from "motion/react";
 import { Upload, AtSign, Home, Hash } from "lucide-react";
 import { cn } from "@/lib/utils";
 

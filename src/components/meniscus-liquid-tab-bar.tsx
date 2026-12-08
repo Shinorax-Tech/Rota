@@ -31,62 +31,6 @@ export type MeniscusItem = {
   accent: string;
 };
 
-
-export const DEFAULT_ITEMS: MeniscusItem[] = [
-  {
-    label: "Home",
-    accent: "#c9f24a",
-    icon: (
-      <>
-        <path d="M3.5 10.6 12 3.9l8.5 6.7" />
-        <path d="M5.7 9.2v9.1a1.6 1.6 0 0 0 1.6 1.6h9.4a1.6 1.6 0 0 0 1.6-1.6V9.2" />
-        <path d="M9.9 19.9v-4.8a1.2 1.2 0 0 1 1.2-1.2h1.8a1.2 1.2 0 0 1 1.2 1.2v4.8" />
-      </>
-    ),
-  },
-  {
-    label: "Profile",
-    accent: "#ffd23f",
-    icon: (
-      <>
-        <circle cx="12" cy="8.5" r="3.7" />
-        <path d="M4.9 20.1a7.35 7.35 0 0 1 14.2 0" />
-      </>
-    ),
-  },
-  {
-    label: "Messages",
-    accent: "#ffa02e",
-    icon: (
-      <>
-        <path d="M20.3 11.9a7.7 7.7 0 0 1-11.1 6.9l-5 1.4 1.4-4.7A7.7 7.7 0 1 1 20.3 11.9Z" />
-      </>
-    ),
-  },
-  {
-    label: "Camera",
-    accent: "#ff6a45",
-    icon: (
-      <>
-        <path d="M4.7 8.5h2.8l1.4-2.3h6.2l1.4 2.3h2.8a1.7 1.7 0 0 1 1.7 1.7v7.5a1.7 1.7 0 0 1-1.7 1.7H4.7A1.7 1.7 0 0 1 3 18.2v-7.5a1.7 1.7 0 0 1 1.7-1.7Z" />
-        <circle cx="12" cy="13.9" r="3.3" />
-      </>
-    ),
-  },
-  {
-    label: "Settings",
-    accent: "#ff4d7d",
-    icon: (
-      <>
-        <path d="M3.6 7.9h4.1M12.4 7.9h8" />
-        <circle cx="10.1" cy="7.9" r="2.3" />
-        <path d="M3.6 16.1h7.5M15.4 16.1h5" />
-        <circle cx="13.2" cy="16.1" r="2.3" />
-      </>
-    ),
-  },
-];
-
 const PALETTE = {
   dark: {
     plateHi: "#1b1529",
@@ -113,7 +57,7 @@ const PALETTE = {
 } as const;
 
 export type MeniscusTabBarProps = {
-  items?: MeniscusItem[];
+  items: MeniscusItem[];
   /** Selected index (controlled). Leave out to let the bar manage it. */
   value?: number;
   defaultValue?: number;
@@ -180,7 +124,7 @@ function socketPath(g: Geo, bx: number, rb: number, sL: number, sR: number) {
 }
 
 export default function MeniscusTabBar({
-  items = DEFAULT_ITEMS,
+  items,
   value,
   defaultValue = 0,
   onChange,

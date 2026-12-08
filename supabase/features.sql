@@ -1,9 +1,9 @@
 -- Rota features: push reminders, chore swaps, reactions, shopping list, expenses.
--- Additive only: new tables, functions and a daily job. Nothing existing changes,
--- so the live app keeps working while the new version is tested.
+-- Additive only: new tables, functions and a daily job on top of schema.sql and security.sql.
+-- Safe to run again.
 
 -- 1. Extra shared items per apartment (swaps, reactions, shopping, expenses, notification prefs).
---    Same shape as flat_items, in its own table so the live app never sees unknown kinds.
+--    Same shape as flat_items, kept in its own table.
 create table if not exists public.flat_extras (
   flat       text        not null references public.apartments(id) on delete cascade,
   col        text        not null check (col in ('swaps', 'reactions', 'shopping', 'expenses', 'prefs')),
@@ -75,7 +75,7 @@ select cron.schedule(
      ) $$
 );
 
--- 6. Let the push sender (service role) read what it needs. This project doesn't grant it by default.
+-- 5. Let the push sender (service role) read what it needs. This project doesn't grant it by default.
 grant select on public.app_secrets, public.users, public.apartments, public.apartment_members,
   public.join_requests, public.flat_items, public.flat_extras to service_role;
 grant select, delete on public.push_subs to service_role;

@@ -18,7 +18,6 @@ const swoosh = `M${pad + 6} ${h + 10} C ${w * 0.3} ${h + 2}, ${w * 0.65} ${h + 1
 const svg = (fill) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h + 24}"><path d="${d}" fill="${fill}"/><path d="${swoosh}" fill="none" stroke="#FFC94D" stroke-width="7" stroke-linecap="round"/></svg>\n`
 fs.writeFileSync('public/wordmark.svg', svg('#F4F1FA'))
-fs.writeFileSync('public/wordmark-dark.svg', svg('#0D0A14'))
 // React component data for inline use
 fs.writeFileSync(
   'src/components/app/wordmark-path.ts',

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { motion, type Variants } from 'framer-motion';
+import { motion, type Variants } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -17,7 +17,7 @@ interface WelcomeScreenProps {
 
 /**
  * A responsive and animated welcome screen component.
- * It uses framer-motion for animations and is styled with shadcn/ui theme variables.
+ * It uses Motion for animations and is styled with shadcn/ui theme variables.
  */
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   imageUrl,

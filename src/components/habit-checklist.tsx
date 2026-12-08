@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type ComponentType } from "react";
 // 21st.dev "Habit Checklist" (emiralbayrak038/habit-checklist), adapted for Rota as the
 // shared shopping list: controlled items, a quick-add field and one-tap chips.
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { BookOpen, CalendarCheck, GlassWater, PersonStanding, Plus, Sun, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 

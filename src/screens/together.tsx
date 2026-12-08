@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { Flame, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
 import HabitChecklist, { type Habit } from '@/components/habit-checklist'
 import { Reactions, emojiIcon, type Reaction, type ReactionOption } from '@/components/reactions'

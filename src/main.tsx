@@ -9,8 +9,7 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-// Installable PWA + push reminders: register the service worker
-// (also locally, so reminders can be tested on the work branch)
+// Installable PWA + push reminders: register the service worker (also on localhost)
 if ('serviceWorker' in navigator) {
   // When a new version of Rota is deployed, the new service worker takes over and the
   // page reloads once, so people see the update without closing the app twice
