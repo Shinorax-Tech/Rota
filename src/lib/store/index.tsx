@@ -51,6 +51,7 @@ type Ctx = {
 
   createApartment(name: string): Promise<string | null>
   requestJoin(apartmentId: string): Promise<string | null>
+  /** Opened from an invite link: sends a join request for the admin to accept */
   joinByInvite(apartmentId: string): Promise<string | null>
   cancelRequest(): Promise<void>
   answerRequest(req: JoinRequest, accept: boolean): Promise<void>
@@ -343,12 +344,8 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       const exists = await apartmentExists(id)
       clearInvite()
       if (!exists) return `The invite link points to an apartment that doesn’t exist (${id}).`
-      const err = await addMember(id, user.id)
-      if (err) return err
-      notify({ kind: 'member_joined', flat: id, user: user.id })
-      await supabase.from('join_requests').delete().eq('user_id', user.id)
-      await load()
-      return null
+      // The link sends a join request; an admin still accepts it
+      return value.requestJoin(id)
     },
 
     async cancelRequest() {

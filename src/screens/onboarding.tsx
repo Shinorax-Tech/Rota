@@ -44,7 +44,7 @@ export function SignedOut() {
         }
         description={
           invite
-            ? 'You’ve been invited to an apartment. Create an account or log in to join it.'
+            ? 'You’ve been invited to an apartment. Create an account or log in, and the admin can let you in.'
             : 'Chores, a shared calendar and whose turn it is, for everyone in your flat.'
         }
         buttonText="Create an account"
@@ -197,7 +197,7 @@ export function NoApartment() {
   const [inviteError, setInviteError] = useState<string | null>(null)
   const started = useRef(false)
 
-  // Opened from an invite link: join straight away
+  // Opened from an invite link: send the join request straight away
   useEffect(() => {
     if (invite && !started.current) {
       started.current = true
@@ -205,7 +205,7 @@ export function NoApartment() {
     }
   }, [invite, joinByInvite])
 
-  if (invite && !inviteError) return <FullPageLoading label="Joining your apartment…" />
+  if (invite && !inviteError) return <FullPageLoading label="Sending your join request…" />
   if (myRequest?.status === 'pending') return <Waiting />
 
   const who = { name: user?.display_name ?? '', color: user?.color ?? '#0d9488', avatarUrl: user?.avatar_url }

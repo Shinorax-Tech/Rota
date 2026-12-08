@@ -107,7 +107,7 @@ export function HouseScreen() {
           </span>
         </button>
         <p className="mt-3 text-sm opacity-70">
-          The link lets them straight in. With just the ID, they send a request {isAdmin ? 'you' : 'the admin'} can accept.
+          Send the link or the ID. Either way they send a join request that {isAdmin ? 'you or another admin' : 'an admin'} accepts.
         </p>
         <Button size="lg" className="mt-4 h-12 w-full bg-[#17111f] text-white hover:bg-[#17111f]/90" onClick={() => void share()}>
           <Share2 className="mr-2 size-4" /> {copied === 'link' ? 'Link copied' : 'Share invite link'}
