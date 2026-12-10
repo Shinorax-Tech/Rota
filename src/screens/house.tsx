@@ -187,7 +187,7 @@ export function HouseScreen() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Appearance</CardTitle>
-          <CardDescription>Dark mode is easier on the eyes late at night. Phone follows your phone’s own setting.</CardDescription>
+          <CardDescription>Rota is light unless you pick Dark. Phone follows your phone’s own setting.</CardDescription>
         </CardHeader>
         <CardContent className="pt-0">
           <SegmentedControl
@@ -196,9 +196,9 @@ export function HouseScreen() {
             value={theme}
             onValueChange={setTheme}
             options={[
-              { value: 'system', label: <span className="inline-flex items-center gap-1.5"><Smartphone className="size-4" aria-hidden /> Phone</span> },
-              { value: 'light', label: <span className="inline-flex items-center gap-1.5"><Sun className="size-4" aria-hidden /> Light</span> },
-              { value: 'dark', label: <span className="inline-flex items-center gap-1.5"><Moon className="size-4" aria-hidden /> Dark</span> },
+              { value: 'light', label: <span className="inline-flex items-center gap-1.5"><Sun className="size-4 shrink-0" aria-hidden /> Light</span> },
+              { value: 'dark', label: <span className="inline-flex items-center gap-1.5"><Moon className="size-4 shrink-0" aria-hidden /> Dark</span> },
+              { value: 'system', label: <span className="inline-flex items-center gap-1.5"><Smartphone className="size-4 shrink-0" aria-hidden /> Phone</span> },
             ]}
           />
         </CardContent>

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/** Light, dark, or follow the phone's own setting (the default) */
+/** Light (the default), dark, or follow the phone's own setting */
 export type ThemeChoice = 'system' | 'light' | 'dark'
 
 const KEY = 'rota:theme'
@@ -9,7 +9,7 @@ const listeners = new Set<() => void>()
 
 export function getTheme(): ThemeChoice {
   const v = localStorage.getItem(KEY)
-  return v === 'light' || v === 'dark' ? v : 'system'
+  return v === 'dark' || v === 'system' ? v : 'light'
 }
 
 /** Puts the class on <html> and colours the phone's status bar to match (public/theme.js does this before first paint) */
@@ -26,7 +26,7 @@ function apply() {
 }
 
 export function setTheme(choice: ThemeChoice) {
-  if (choice === 'system') localStorage.removeItem(KEY)
+  if (choice === 'light') localStorage.removeItem(KEY)
   else localStorage.setItem(KEY, choice)
   apply()
   listeners.forEach((l) => l())
