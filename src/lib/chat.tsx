@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import { notify } from './push'
 import { useFlat } from './store'
@@ -27,8 +27,8 @@ type ChatCtx = {
   missing: boolean
   /** Messages from others since I last looked */
   unread: number
+  /** The Chat tab is on screen */
   open: boolean
-  setOpen(open: boolean): void
   send(body: string): Promise<boolean>
   remove(id: string): Promise<void>
 }
@@ -37,26 +37,13 @@ const Ctx = createContext<ChatCtx | null>(null)
 
 const sortByTime = (a: ChatMessage, b: ChatMessage) => a.created_at.localeCompare(b.created_at)
 
-/** Opening the chat from a notification: /?chat */
-const wantsChat = () => new URLSearchParams(location.search).has('chat')
-
-export function ChatProvider({ children }: { children: ReactNode }) {
+export function ChatProvider({ open, children }: { open: boolean; children: ReactNode }) {
   const { apartment, user } = useFlat()
   const flat = apartment?.id
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [loading, setLoading] = useState(true)
   const [missing, setMissing] = useState(false)
-  const [open, setOpenState] = useState(wantsChat)
   const [readAt, setReadAt] = useState('')
-
-  // Forget the ?chat from a notification once it has opened the chat
-  useEffect(() => {
-    if (wantsChat()) {
-      const url = new URL(location.href)
-      url.searchParams.delete('chat')
-      history.replaceState(history.state, '', url)
-    }
-  }, [])
 
   useEffect(() => {
     if (flat) setReadAt(localStorage.getItem(readKey(flat)) ?? '')
@@ -125,23 +112,6 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [open, messages, user?.id, readAt],
   )
 
-  // The phone's back button closes the chat instead of leaving the app
-  const openRef = useRef(open)
-  useEffect(() => {
-    openRef.current = open
-  }, [open])
-  const setOpen = useCallback((next: boolean) => {
-    if (next === openRef.current) return
-    if (next) history.pushState({ rotaChat: true }, '')
-    else if (history.state?.rotaChat) return history.back() // popstate below closes it
-    setOpenState(next)
-  }, [])
-  useEffect(() => {
-    const onPop = () => setOpenState(!!history.state?.rotaChat)
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
-
   const send = useCallback(
     async (raw: string) => {
       const body = raw.trim().slice(0, 2000)
@@ -176,7 +146,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value: ChatCtx = { messages, loading, missing, unread, open, setOpen, send, remove }
+  const value: ChatCtx = { messages, loading, missing, unread, open, send, remove }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

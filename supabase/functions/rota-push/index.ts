@@ -301,7 +301,7 @@ async function chat(flat: string, id: string) {
     body: text.length > 140 ? `${text.slice(0, 139)}…` : text,
     // One per message, so each one buzzes (a reused tag would replace the last one silently)
     tag: `chat-${id}`,
-    url: '/?chat',
+    url: '/?tab=chat',
   })
 }
 

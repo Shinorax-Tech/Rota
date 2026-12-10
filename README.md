@@ -37,8 +37,8 @@ another admin: `insert into platform_admins (user_id) select id from users where
 
 ## Flat chat
 
-Each flat has one group chat, opened from the speech-bubble button at the top of every tab (the dot
-shows how many messages came in since you last looked). Messages arrive live, and everyone else gets a
+Each flat has one group chat, the **Chat** tab in the bottom bar (its icon shows how many messages
+came in since you last looked). Messages arrive live, and everyone else gets a
 push notification (switch it off under **Flat chat** in the House tab's notification settings). Press and
 hold one of your own messages to delete it.
 
