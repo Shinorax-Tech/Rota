@@ -35,6 +35,17 @@ the server and first check that the signed-in account is in the locked `platform
 page itself grants nothing and no table rules were loosened. Run that file once in the SQL Editor. To add
 another admin: `insert into platform_admins (user_id) select id from users where username = '…';`
 
+## Flat chat
+
+Each flat has one group chat, opened from the speech-bubble button at the top of every tab (the dot
+shows how many messages came in since you last looked). Messages arrive live, and everyone else gets a
+push notification (switch it off under **Flat chat** in the House tab's notification settings). Press and
+hold one of your own messages to delete it.
+
+Run [`supabase/chat.sql`](supabase/chat.sql) once in the SQL Editor (after `lockdown.sql`) and redeploy the
+`rota-push` function. The table's rules only let members of a flat read its messages, and you can only
+post as yourself.
+
 ## Flat info board
 
 The House tab has a **Flat info** card: the Wi‑Fi (password hidden until you tap it, with a copy button),
@@ -55,7 +66,7 @@ so the database accepts these entries.
 
 Every UI component comes from [21st.dev](https://21st.dev):
 Meniscus Liquid Bottom Navigation Bar (Code and Chill), Onboarding Welcome Screen, Onboarding Form,
-Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), and the shadcn/ui button, input, label, card, checkbox, switch,
+Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, and the shadcn/ui button, input, label, card, checkbox, switch,
 badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
 ## Brand

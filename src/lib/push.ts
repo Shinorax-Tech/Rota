@@ -5,7 +5,7 @@ export const VAPID_PUBLIC_KEY = 'BCpiUqBcerqDdQatG8_DnZ8UTcMifH6QmmmcX9voQMAVt-_
 
 export type PushEvent =
   | { kind: 'join_request'; id: string }
-  | { kind: 'swap' | 'reaction' | 'shopping' | 'expense'; flat: string; id: string }
+  | { kind: 'swap' | 'reaction' | 'shopping' | 'expense' | 'chat'; flat: string; id: string }
   | { kind: 'member_joined'; flat: string; user: string }
   | { kind: 'finished'; flat: string; user: string; week: string }
 
