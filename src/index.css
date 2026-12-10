@@ -25,6 +25,7 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -67,6 +68,7 @@
     --accent: #f3efff;
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
+    --destructive-foreground: #ffffff;
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: #b79cff; /* logo lavender */
@@ -109,6 +111,7 @@
     --accent: #2a2136;
     --accent-foreground: #f4f1fa;
     --destructive: #fb7185;
+    --destructive-foreground: #150f1f;
     --border: rgb(255 255 255 / 8%);
     --input: rgb(255 255 255 / 12%);
     --ring: #c4b5fd;

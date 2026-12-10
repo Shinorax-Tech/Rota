@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { format, formatDistanceToNowStrict } from 'date-fns'
-import { ArrowLeft, Bell, Bug, ChevronRight, Home, KeyRound, Lock, LogOut, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Bell, Bug, ChevronRight, Home, KeyRound, Lock, LogOut, MessageSquareHeart, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
 import { Logo } from '@/components/app/brand'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { Badge } from '@/components/ui/badge'
@@ -32,7 +32,7 @@ import { useFlat } from '@/lib/store'
 import { ErrorGroups } from './admin-errors'
 import { cn } from '@/lib/utils'
 
-type Tab = 'people' | 'flats' | 'push' | 'errors' | 'activity'
+type Tab = 'people' | 'flats' | 'push' | 'errors' | 'activity' | 'feedback'
 
 export const ago = (iso: string | null | undefined) => (iso ? `${formatDistanceToNowStrict(new Date(iso))} ago` : 'never')
 const day = (iso: string) => format(new Date(iso), 'd MMM yyyy')
@@ -217,6 +217,7 @@ function Portal({
           { value: 'push', label: 'Push' },
           { value: 'errors', label: 'Errors', badge: openErrors || undefined },
           { value: 'activity', label: 'Activity' },
+          { value: 'feedback', label: 'Feedback' },
         ]}
       />
 
@@ -233,6 +234,7 @@ function Portal({
           </>
         ))}
       {tab === 'activity' && <ActivityList data={data} openFlat={openFlat} />}
+      {tab === 'feedback' && <FeedbackList data={data} />}
     </>
   )
 }
@@ -444,6 +446,31 @@ function ActivityList({ data, openFlat }: { data: AdminData; openFlat: (id: stri
           </Item>
         )
       })}
+    </ItemGroup>
+  )
+}
+
+/** Why people deleted their account (anonymous) */
+function FeedbackList({ data }: { data: AdminData }) {
+  if (!data.feedback) return <Empty>Feedback from deleted accounts shows here once supabase/membership.sql has been run in the SQL Editor.</Empty>
+  if (!data.feedback.length) return <Empty>Nobody has deleted their account with feedback yet.</Empty>
+  return (
+    <ItemGroup className="gap-2">
+      {data.feedback.map((f) => (
+        <Item key={f.id} variant="outline" size="sm">
+          <ItemMedia variant="icon">
+            <MessageSquareHeart className="size-4" />
+          </ItemMedia>
+          <ItemContent className="gap-0.5">
+            <ItemTitle>{f.reason ?? 'No reason picked'}</ItemTitle>
+            {f.note && <p className="text-sm whitespace-pre-wrap text-foreground/80">{f.note}</p>}
+            <ItemDescription className="text-xs">
+              {ago(f.at)}
+              {f.days != null ? ` · had an account for ${f.days} day${f.days === 1 ? '' : 's'}` : ''}
+            </ItemDescription>
+          </ItemContent>
+        </Item>
+      ))}
     </ItemGroup>
   )
 }
