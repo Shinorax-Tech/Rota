@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Download, LogOut, Moon, Share2, ShieldCheck, Smartphone, Sparkles, Sun, X } from 'lucide-react'
+import { Check, Copy, Download, LogOut, Moon, Share2, ShieldCheck, Smartphone, Sparkles, Sun, Vibrate, Volume2, X } from 'lucide-react'
 import { AvatarUpload } from '@/components/avatar-upload'
 import { FlatInfoBoard } from '@/components/app/flat-info'
 import { useInstall } from '@/components/app/install-prompt'
@@ -19,6 +19,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useTheme } from '@/lib/theme'
 import { useFlat } from '@/lib/store'
 import { replayTour } from '@/lib/tour'
+import { previewFeedback, setFeedbackPrefs, useFeedbackPrefs } from '@/lib/feedback'
 import { avatarAdapter, supabase } from '@/lib/supabase'
 
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
@@ -47,6 +48,7 @@ export function HouseScreen() {
   const [answering, setAnswering] = useState<string | null>(null)
   const install = useInstall()
   const [theme, setTheme] = useTheme()
+  const feedback = useFeedbackPrefs()
   const platformAdmin = usePlatformAdmin(user?.id)
   if (!apartment || !user) return <></>
 
@@ -199,6 +201,39 @@ export function HouseScreen() {
               { value: 'system', label: <span className="inline-flex items-center gap-1.5"><Smartphone className="size-4 shrink-0" aria-hidden /> Phone</span> },
             ]}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Sounds and vibration</CardTitle>
+          <CardDescription>A little buzz and a soft ding when you tick a chore off. Just for this phone.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col divide-y pt-0">
+          {(
+            [
+              { id: 'haptics', icon: Vibrate, title: 'Vibration', note: 'iPhones need iOS 18 or newer' },
+              { id: 'sound', icon: Volume2, title: 'Sound', note: 'Quiet when your phone is on silent' },
+            ] as const
+          ).map(({ id, icon: Icon, title, note }) => (
+            <label key={id} className="flex min-h-14 cursor-pointer items-center gap-3 py-2">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground">
+                <Icon className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{title}</span>
+                <span className="block text-sm text-muted-foreground">{note}</span>
+              </span>
+              <Switch
+                checked={feedback[id]}
+                aria-label={title}
+                onCheckedChange={(on) => {
+                  setFeedbackPrefs({ [id]: on })
+                  if (on) previewFeedback(id)
+                }}
+              />
+            </label>
+          ))}
         </CardContent>
       </Card>
 

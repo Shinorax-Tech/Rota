@@ -4,6 +4,7 @@ import { notify } from './push'
 import { startOfISOWeek } from 'date-fns'
 import { dayKey, isDone, itemsForWeek, itemTitle, type WeekItem } from './rotation'
 import { undoToast } from '@/components/ui/toast1'
+import { choreDone, lightTick, weekDone } from './feedback'
 import type { Chore, Expense, OneOffTask, ReactionItem, ShoppingItem, Swap } from './types'
 
 export function useActions() {
@@ -12,6 +13,17 @@ export function useActions() {
   const myId = me?.id ?? ''
   return {
     async toggle(item: WeekItem, done: boolean) {
+      // Last of my jobs this week?
+      const week = startOfISOWeek(new Date())
+      const lastOfWeek =
+        done &&
+        item.assignee === myId &&
+        item.date >= week &&
+        itemsForWeek(state, week)
+          .filter((it) => it.assignee === myId && it.key !== item.key)
+          .every(isDone)
+      // Buzz and ding straight away, while it still counts as part of the tap
+      if (done) (lastOfWeek ? weekDone : choreDone)()
       if (item.kind === 'chore') {
         const id = item.key
         if (done) {
@@ -29,11 +41,7 @@ export function useActions() {
           void (item.kind === 'chore' ? remove('completions', item.key) : put('tasks', item.task)),
         )
       // Ticked my last job of this week: tell the others (once, the sender double-checks)
-      const week = startOfISOWeek(new Date())
-      if (done && item.assignee === myId && item.date >= week) {
-        const mine = itemsForWeek(state, week).filter((it) => it.assignee === myId && it.key !== item.key)
-        if (mine.every(isDone)) notify({ kind: 'finished', flat, user: myId, week: dayKey(week) })
-      }
+      if (lastOfWeek) notify({ kind: 'finished', flat, user: myId, week: dayKey(week) })
     },
     async addTask(input: { title: string; date: Date; assignee: string }) {
       const task: OneOffTask = {
@@ -83,8 +91,10 @@ export function useActions() {
       await put('shopping', item)
       notify({ kind: 'shopping', flat, id: item.id })
     },
-    toggleShopping: (item: ShoppingItem, done: boolean) =>
-      put('shopping', done ? { ...item, done, doneBy: myId, doneAt: Date.now() } : { ...item, done, doneBy: undefined, doneAt: undefined }),
+    toggleShopping: (item: ShoppingItem, done: boolean) => {
+      if (done) lightTick()
+      return put('shopping', done ? { ...item, done, doneBy: myId, doneAt: Date.now() } : { ...item, done, doneBy: undefined, doneAt: undefined })
+    },
     /** Removes shopping items, with one Undo for all of them */
     async removeShopping(items: ShoppingItem[]) {
       if (!items.length) return
