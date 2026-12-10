@@ -69,13 +69,30 @@ export type AdminData = {
   errors: AdminError[]
   /** null until error-tracking.sql has been run */
   errorGroups: ErrorGroup[] | null
+  /** Why people deleted their account; null until membership.sql has been run */
+  feedback: AccountFeedback[] | null
 }
+
+/** One answer from the delete-account form (anonymous: no name or username) */
+export type AccountFeedback = { id: number; at: string; reason: string | null; note: string | null; days: number | null }
 
 export type LoadResult = { ok: true; data: AdminData } | { ok: false; reason: 'forbidden' | 'not-installed' | 'error'; message: string }
 
 export async function loadAdmin(): Promise<LoadResult> {
-  const [{ data, error }, groups] = await Promise.all([supabase.rpc('admin_overview'), supabase.rpc('admin_errors')])
-  if (!error) return { ok: true, data: { ...(data as AdminData), errorGroups: groups.error ? null : ((groups.data as ErrorGroup[]) ?? []) } }
+  const [{ data, error }, groups, feedback] = await Promise.all([
+    supabase.rpc('admin_overview'),
+    supabase.rpc('admin_errors'),
+    supabase.rpc('admin_account_feedback'),
+  ])
+  if (!error)
+    return {
+      ok: true,
+      data: {
+        ...(data as AdminData),
+        errorGroups: groups.error ? null : ((groups.data as ErrorGroup[]) ?? []),
+        feedback: feedback.error ? null : ((feedback.data as AccountFeedback[]) ?? []),
+      },
+    }
   if (error.code === '42501') return { ok: false, reason: 'forbidden', message: error.message }
   if (error.code === 'PGRST202' || /could not find the function/i.test(error.message))
     return { ok: false, reason: 'not-installed', message: error.message }

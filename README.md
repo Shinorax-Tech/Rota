@@ -92,7 +92,7 @@ so the database accepts these entries.
 
 Every UI component comes from [21st.dev](https://21st.dev):
 Bottom Nav Bar, Onboarding Welcome Screen, Onboarding Form,
-Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, Scroll Area 6 chat messages (with the shadcn Scroll Area), Image Preview (Spectrum UI) for chat photos, and the shadcn/ui button, input, label, card, checkbox, switch,
+Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, Scroll Area 6 chat messages (with the shadcn Scroll Area), Image Preview (Spectrum UI) for chat photos, Verification Code (diarmuradi, as the PIN confirm for privileged actions), Feedback Dialog (Pasta UI, the delete-account feedback form), Radio cards (xevrion, picking who gets the flat), and the shadcn/ui button, input, label, card, checkbox, switch,
 badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
 ## Brand

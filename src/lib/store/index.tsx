@@ -43,8 +43,8 @@ type Ctx = {
   signUp(input: { username: string; pin: string; avatarUrl: string | null }): Promise<string | null>
   logIn(username: string, pin: string): Promise<string | null>
   logout(): void
-  /** Deletes my account after checking the PIN; returns an error message or null */
-  deleteAccount(pin: string): Promise<string | null>
+  /** Deletes my account after checking the PIN, with an optional reason and note; returns an error message or null */
+  deleteAccount(pin: string, feedback?: { reason?: string; note?: string }): Promise<string | null>
   /** Deletes the apartment and everything in it (creator only, needs the PIN) */
   deleteApartment(pin: string): Promise<string | null>
   updateUser(patch: Partial<Pick<User, 'avatar_url' | 'display_name'>>): Promise<void>
@@ -57,9 +57,14 @@ type Ctx = {
   cancelRequest(): Promise<void>
   answerRequest(req: JoinRequest, accept: boolean): Promise<void>
   setAway(memberId: string, away: boolean): Promise<void>
-  /** Admins can make other members admins too, or take it back */
-  setRole(memberIds: string[], role: 'admin' | 'member'): Promise<void>
-  leaveApartment(): Promise<void>
+  /** Admins can make other members admins too, or take it back (needs the admin's own PIN). Returns an error message or null */
+  setRole(memberIds: string[], role: 'admin' | 'member', pin: string): Promise<string | null>
+  /** Admins take a flatmate out of the flat and its rotations (needs the admin's own PIN) */
+  removeFlatmate(memberId: string, pin: string): Promise<string | null>
+  /** Leave the flat. The creator hands it over first. Returns an error message or null */
+  leaveApartment(): Promise<string | null>
+  /** The creator hands the flat to a flatmate (needs the creator's PIN) */
+  transferOwnership(to: string, pin: string): Promise<string | null>
   /** Admins: upload a new flat photo (an already cropped JPEG), or remove it with null. Returns an error message or null */
   setFlatPhoto(photo: Blob | null): Promise<string | null>
 
@@ -68,6 +73,25 @@ type Ctx = {
 }
 
 const FlatContext = createContext<Ctx | null>(null)
+
+/** What the membership functions (supabase/membership.sql) answer, in words */
+const MEMBERSHIP_ERRORS: Record<string, string> = {
+  bad_pin: 'That PIN doesn’t match.',
+  locked: 'Too many wrong PINs. Wait a while and try again.',
+  not_allowed: 'Only an admin can do that.',
+  creator: 'The person who made the flat can’t be removed. They can hand it over first.',
+  not_member: 'They aren’t in the flat any more.',
+  hand_over: 'You made this flat, so hand it to a flatmate before you leave.',
+  alone: 'You’re the only one here. Delete the apartment instead, or invite someone and hand it over.',
+}
+
+/** null when a membership function said ok, otherwise a message to show */
+function membershipError(res: { missing: true } | { missing: false; data: string; error: { message: string } | null }) {
+  if (res.missing) return 'This needs the latest Rota update in the database. Ask the app admin to run membership.sql.'
+  if (res.error) return navigator.onLine ? res.error.message : 'You’re offline. Try again when you’re back online.'
+  if (res.data === 'ok') return null
+  return MEMBERSHIP_ERRORS[res.data] ?? 'That didn’t work. Try again in a moment.'
+}
 
 /** Apartments are private once the data is locked down, so ask the database function */
 async function apartmentExists(id: string) {
@@ -275,11 +299,14 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       void rpcOrMissing('log_out', {}).then(() => supabase.auth.signOut())
     },
 
-    async deleteAccount(pin) {
-      const res = await rpcOrMissing<boolean>('delete_account', { p_pin: pin })
+    async deleteAccount(pin, feedback) {
+      let res = await rpcOrMissing<string | boolean>('delete_account', { p_pin: pin, p_reason: feedback?.reason ?? null, p_note: feedback?.note?.trim() || null })
+      // Before membership.sql only the PIN-only version exists
+      if (res.missing) res = await rpcOrMissing<boolean>('delete_account', { p_pin: pin })
       if (res.missing) return 'Deleting accounts isn’t switched on yet.'
       if (res.error) return res.error.message
-      if (!res.data) return 'That PIN doesn’t match.'
+      if (res.data === false) return MEMBERSHIP_ERRORS.bad_pin
+      if (typeof res.data === 'string' && res.data !== 'ok') return MEMBERSHIP_ERRORS[res.data] ?? res.data
       localStorage.removeItem(ME_KEY)
       setUserId(null)
       setState(emptyState())
@@ -378,19 +405,53 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (error) saveFailed(error)
     },
 
-    async setRole(memberIds, role) {
-      if (!apartment) return
+    async setRole(memberIds, role, pin) {
+      if (!apartment) return 'No apartment'
       const ids = memberIds.filter((id) => id !== apartment.admin_id) // the creator stays admin
-      if (!ids.length) return
+      if (!ids.length) return null
+      const res = await rpcOrMissing<string>('set_flatmate_role', { p_flat: apartment.id, p_users: ids, p_role: role, p_pin: pin })
+      const err = membershipError(res)
+      if (err) return err
       setState((s) => ({ ...s, members: s.members.map((m) => (ids.includes(m.id) ? { ...m, role } : m)) }))
-      const { error } = await supabase.from('apartment_members').update({ role }).eq('apartment_id', apartment.id).in('user_id', ids)
-      if (error) saveFailed(error)
+      reloadSoon()
+      return null
+    },
+
+    async removeFlatmate(memberId, pin) {
+      if (!apartment) return 'No apartment'
+      const res = await rpcOrMissing<string>('remove_flatmate', { p_flat: apartment.id, p_user: memberId, p_pin: pin })
+      const err = membershipError(res)
+      if (err) return err
+      setState((s) => ({ ...s, members: s.members.filter((m) => m.id !== memberId) }))
+      reloadSoon()
+      return null
     },
 
     async leaveApartment() {
-      if (!apartment || !user) return
-      await supabase.from('apartment_members').delete().match({ apartment_id: apartment.id, user_id: user.id })
+      if (!apartment || !user) return 'No apartment'
+      const res = await rpcOrMissing<string>('leave_flat', { p_flat: apartment.id })
+      if (res.missing) {
+        // Before membership.sql: leave the old way (the rota already skips people who left)
+        if (apartment.admin_id === user.id) return MEMBERSHIP_ERRORS.hand_over
+        const { error } = await supabase.from('apartment_members').delete().match({ apartment_id: apartment.id, user_id: user.id })
+        if (error) return error.message
+      } else {
+        const err = membershipError(res)
+        if (err) return err
+      }
+      setState(emptyState())
       await load()
+      return null
+    },
+
+    async transferOwnership(to, pin) {
+      if (!apartment) return 'No apartment'
+      const res = await rpcOrMissing<string>('transfer_ownership', { p_flat: apartment.id, p_to: to, p_pin: pin })
+      const err = membershipError(res)
+      if (err) return err
+      setApartment({ ...apartment, admin_id: to })
+      reloadSoon()
+      return null
     },
 
     async setFlatPhoto(photo) {

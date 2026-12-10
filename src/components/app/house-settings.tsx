@@ -1,22 +1,53 @@
 // The panels of the flat menu (what used to be the House tab), one component per row
 import { useMemo, useState } from 'react'
 import type { UploadAdapter } from '@uploadcn/core'
-import { Check, Copy, House, Moon, Share2, ShieldCheck, Smartphone, Sun, Vibrate, Volume2, X } from 'lucide-react'
+import {
+  Check,
+  Copy,
+  DoorOpen,
+  EllipsisVertical,
+  House,
+  KeyRound,
+  Moon,
+  Share2,
+  ShieldCheck,
+  ShieldOff,
+  Smartphone,
+  Sun,
+  Trash2,
+  UserMinus,
+  UserX,
+  Vibrate,
+  Volume2,
+  X,
+} from 'lucide-react'
 import { AvatarUpload } from '@/components/avatar-upload'
 import { MemberAvatar } from '@/components/app/member-avatar'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { FeedbackForm } from '@/components/ui/feedback-form'
 import { Label } from '@/components/ui/label'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { OtpInput } from '@/components/ui/otp-input'
+import { PinConfirm } from '@/components/ui/pin-confirm'
+import { RadioCards } from '@/components/ui/radio-cards'
 import { Switch } from '@/components/ui/switch'
+import { infoToast } from '@/components/ui/toast1'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useTheme } from '@/lib/theme'
 import { useFlat } from '@/lib/store'
 import { useFlatPhoto } from '@/lib/photo'
 import { previewFeedback, setFeedbackPrefs, useFeedbackPrefs } from '@/lib/feedback'
 import { avatarAdapter } from '@/lib/supabase'
+import type { Member } from '@/lib/types'
 
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
 
@@ -114,52 +145,273 @@ export function InviteFlatmates() {
   )
 }
 
+type FlatmateAction = 'make-admin' | 'remove-admin' | 'remove' | 'everyone-admin'
+
+/** Admin actions on one flatmate: pick what to do, then confirm with your own PIN */
+function FlatmateDialog({ member, onClose }: { member: Member | 'everyone' | null; onClose: () => void }) {
+  const { state, apartment, setRole, removeFlatmate } = useFlat()
+  const [action, setAction] = useState<FlatmateAction | null>(null)
+  const open = member !== null
+  const close = () => {
+    onClose()
+    setTimeout(() => setAction(null), 200)
+  }
+  if (!apartment) return null
+  const everyone = member === 'everyone'
+  const m = everyone ? null : member
+  const step: FlatmateAction | null = everyone ? 'everyone-admin' : action
+  const isAdmin = !!m && m.role === 'admin'
+
+  const confirm = {
+    'make-admin': { icon: ShieldCheck, title: `Make ${m?.name} an admin?`, text: 'Admins can accept join requests, change chores for everyone and manage flatmates.', label: 'Make admin', danger: false },
+    'remove-admin': { icon: ShieldOff, title: `Take admin away from ${m?.name}?`, text: 'They stay in the flat and keep their chores.', label: 'Take admin away', danger: true },
+    remove: {
+      icon: UserMinus,
+      title: `Remove ${m?.name} from ${apartment.name}?`,
+      text: 'They leave the flat and every chore rotation. Everyone else keeps their turns. They can ask to join again.',
+      label: 'Remove from flat',
+      danger: true,
+    },
+    'everyone-admin': { icon: ShieldCheck, title: 'Make everyone admin?', text: 'Every flatmate can then accept join requests and manage flatmates.', label: 'Make everyone admin', danger: false },
+  } as const
+
+  const run = async (pin: string) => {
+    if (!step) return null
+    const err =
+      step === 'remove'
+        ? await removeFlatmate(m!.id, pin)
+        : step === 'everyone-admin'
+          ? await setRole(state.members.map((x) => x.id), 'admin', pin)
+          : await setRole([m!.id], step === 'make-admin' ? 'admin' : 'member', pin)
+    if (!err) {
+      infoToast(step === 'remove' ? `${m?.name} left the flat` : 'Admins updated')
+      close()
+    }
+    return err
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => !o && close()}>
+      <AlertDialogContent className="max-h-[90svh] overflow-y-auto">
+        {step ? (
+          <>
+            <AlertDialogTitle className="sr-only">{confirm[step].title}</AlertDialogTitle>
+            <AlertDialogDescription className="sr-only">Confirm with your PIN</AlertDialogDescription>
+            <PinConfirm
+              key={step}
+              autoFocus
+              icon={confirm[step].icon}
+              title={confirm[step].title}
+              text={confirm[step].text}
+              confirmLabel={confirm[step].label}
+              tone={confirm[step].danger ? 'danger' : 'default'}
+              onConfirm={run}
+              onCancel={everyone ? close : () => setAction(null)}
+              cancelLabel={everyone ? 'Cancel' : 'Back'}
+            />
+          </>
+        ) : (
+          m && (
+            <>
+              <div className="flex items-center gap-3">
+                <MemberAvatar member={m} className="size-12" />
+                <div className="min-w-0">
+                  <AlertDialogTitle className="truncate">{m.name}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    @{m.username} · {isAdmin ? 'Admin' : 'Flatmate'}
+                  </AlertDialogDescription>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button variant="outline" size="lg" className="h-12 justify-start gap-3" onClick={() => setAction(isAdmin ? 'remove-admin' : 'make-admin')}>
+                  {isAdmin ? <ShieldOff className="size-4" /> : <ShieldCheck className="size-4" />}
+                  {isAdmin ? 'Take admin away' : 'Make admin'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="h-12 justify-start gap-3 text-destructive hover:text-destructive"
+                  onClick={() => setAction('remove')}
+                >
+                  <UserMinus className="size-4" /> Remove from flat
+                </Button>
+              </div>
+              <p className="text-center text-xs text-muted-foreground">You’ll confirm with your own PIN.</p>
+              <AlertDialogCancel className="h-11 rounded-full">Close</AlertDialogCancel>
+            </>
+          )
+        )}
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 export function WhosHome() {
-  const { state, me, apartment, isAdmin, setAway, setRole } = useFlat()
+  const { state, me, apartment, isAdmin, setAway } = useFlat()
+  const [managing, setManaging] = useState<Member | 'everyone' | null>(null)
   if (!apartment) return null
   return (
     <>
-      <Lead>Switch someone to Away and the chores rotate between the rest. Admins can make others admin.</Lead>
+      <Lead>
+        Switch someone to Away and the chores rotate between the rest.
+        {isAdmin ? ' Tap the dots next to someone to change admins or remove them. You’ll need your PIN.' : ''}
+      </Lead>
       <Card>
         <CardContent className="flex flex-col divide-y py-1">
-          {state.members.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 py-3">
-              <MemberAvatar member={m} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
-                  {m.name} {m.id === me?.id && <span className="text-sm font-normal text-muted-foreground">(you)</span>}
-                </p>
-                <p className="text-sm text-muted-foreground">{m.away ? 'Away' : 'Home'}</p>
+          {state.members.map((m) => {
+            const creator = m.id === apartment.admin_id
+            const admin = creator || m.role === 'admin'
+            return (
+              <div key={m.id} className="flex items-center gap-3 py-3">
+                <MemberAvatar member={m} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {m.name} {m.id === me?.id && <span className="text-sm font-normal text-muted-foreground">(you)</span>}
+                  </p>
+                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    {m.away ? 'Away' : 'Home'}
+                    {admin && (
+                      <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
+                        {creator ? 'Owner' : 'Admin'}
+                      </Badge>
+                    )}
+                  </p>
+                </div>
+                <Switch checked={!m.away} aria-label={`${m.name} is home`} onCheckedChange={(home) => void setAway(m.id, !home)} />
+                {isAdmin &&
+                  (m.id !== me?.id && !creator ? (
+                    <Button variant="ghost" size="icon-sm" className="-mr-2" aria-label={`Manage ${m.name}`} onClick={() => setManaging(m)}>
+                      <EllipsisVertical className="size-4" />
+                    </Button>
+                  ) : (
+                    <span className="-mr-2 size-9 shrink-0" aria-hidden />
+                  ))}
               </div>
-              {m.role === 'admin' || m.id === apartment.admin_id ? (
-                isAdmin && m.id !== apartment.admin_id && m.id !== me?.id ? (
-                  <Button variant="ghost" size="xs" onClick={() => void setRole([m.id], 'member')} aria-label={`Remove ${m.name} as admin`}>
-                    <Badge variant="secondary">Admin</Badge>
-                    <X className="size-3.5" />
-                  </Button>
-                ) : (
-                  <Badge variant="secondary">Admin</Badge>
-                )
-              ) : (
-                isAdmin && (
-                  <Button variant="outline" size="xs" onClick={() => void setRole([m.id], 'admin')}>
-                    Make admin
-                  </Button>
-                )
-              )}
-              <Switch checked={!m.away} aria-label={`${m.name} is home`} onCheckedChange={(home) => void setAway(m.id, !home)} />
-            </div>
-          ))}
+            )
+          })}
           {isAdmin && state.members.some((m) => m.role !== 'admin' && m.id !== apartment.admin_id) && (
             <div className="py-3">
-              <Button variant="outline" className="w-full" onClick={() => void setRole(state.members.map((m) => m.id), 'admin')}>
+              <Button variant="outline" className="w-full" onClick={() => setManaging('everyone')}>
                 <ShieldCheck className="mr-2 size-4" /> Make everyone admin
               </Button>
             </div>
           )}
         </CardContent>
       </Card>
+      <FlatmateDialog member={managing} onClose={() => setManaging(null)} />
     </>
+  )
+}
+
+/** Leave the flat. The creator hands it over first (or deletes it when they live alone). */
+export function LeaveFlat({ onDone, goTo }: { onDone: () => void; goTo: (panel: string) => void }) {
+  const { apartment, user, state, leaveApartment } = useFlat()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!apartment || !user) return null
+  const isCreator = apartment.admin_id === user.id
+  const alone = state.members.length <= 1
+
+  if (isCreator)
+    return (
+      <div className="flex flex-col items-center gap-4 text-center">
+        <span className="grid size-14 place-items-center rounded-2xl bg-[#ede7f8] text-[#4c2fd1] dark:bg-white/10 dark:text-[#c4b5fd]" aria-hidden>
+          <KeyRound className="size-6" />
+        </span>
+        <h3 className="text-xl font-semibold tracking-tight">{alone ? 'You’re the only one here' : 'Hand the flat over first'}</h3>
+        <p className="text-sm text-muted-foreground">
+          {alone
+            ? `If nobody else is moving in, delete ${apartment.name} instead. Or invite a flatmate and hand it to them.`
+            : `You made ${apartment.name}, so someone else needs to look after it before you go. After that you can leave like anyone else.`}
+        </p>
+        <Button size="lg" className="h-12 w-full" onClick={() => goTo(alone ? 'invite' : 'handover')}>
+          {alone ? 'Invite flatmates' : 'Hand the flat over'}
+        </Button>
+        {alone && (
+          <Button variant="ghost" className="w-full text-destructive hover:text-destructive" onClick={() => goTo('delete-apartment')}>
+            Delete apartment
+          </Button>
+        )}
+      </div>
+    )
+
+  return (
+    <div className="flex flex-col items-center gap-4 text-center">
+      <span className="grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive" aria-hidden>
+        <DoorOpen className="size-6" />
+      </span>
+      <h3 className="text-xl font-semibold tracking-tight">Leave {apartment.name}?</h3>
+      <p className="text-sm text-muted-foreground">
+        You come off every chore rotation and your open swap requests are cancelled. Your flatmates keep their turns. Your account stays, and you can join this flat or
+        another one later.
+      </p>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Button
+        size="lg"
+        variant="destructive"
+        className="h-12 w-full"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          const err = await leaveApartment()
+          setBusy(false)
+          if (err) setError(err)
+          else onDone()
+        }}
+      >
+        {busy ? <MessageLoading /> : 'Leave flat'}
+      </Button>
+      <Button variant="ghost" className="w-full" disabled={busy} onClick={() => goTo('')}>
+        Stay
+      </Button>
+    </div>
+  )
+}
+
+/** The creator hands the flat to a flatmate: pick who, then confirm with the PIN */
+export function HandOverFlat({ onDone }: { onDone: () => void }) {
+  const { apartment, user, state, transferOwnership } = useFlat()
+  const others = state.members.filter((m) => m.id !== user?.id)
+  const [to, setTo] = useState(others.length === 1 ? others[0].id : '')
+  if (!apartment || !user) return null
+  if (!others.length)
+    return <p className="py-6 text-center text-sm text-muted-foreground">There’s nobody to hand {apartment.name} to yet. Invite a flatmate first.</p>
+  const who = others.find((m) => m.id === to)
+  return (
+    <div className="flex flex-col gap-6">
+      <Lead>The new owner can delete the flat and hand it on again. You stay an admin and can leave afterwards.</Lead>
+      <RadioCards
+        label="Who should look after the flat?"
+        value={to}
+        onChange={setTo}
+        options={others.map((m) => ({
+          value: m.id,
+          title: m.name,
+          description: `@${m.username}`,
+          badge: m.role === 'admin' ? 'Admin' : undefined,
+          trailing: <MemberAvatar member={m} />,
+        }))}
+      />
+      <Card>
+        <CardContent className="py-6">
+          <PinConfirm
+            icon={KeyRound}
+            title={who ? `Hand ${apartment.name} to ${who.name}?` : 'Pick a flatmate'}
+            text={who ? 'They become the owner straight away.' : 'Choose who gets the flat, then type your PIN.'}
+            confirmLabel="Hand it over"
+            disabled={!who}
+            onConfirm={async (pin) => {
+              const err = await transferOwnership(to, pin)
+              if (!err) {
+                infoToast(`${who?.name} now owns ${apartment.name}`)
+                onDone()
+              }
+              return err
+            }}
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
@@ -330,12 +582,14 @@ export function Profile() {
   )
 }
 
-/** Delete apartment (its creator only) or delete account, each confirmed with the PIN */
+const LEAVE_REASONS = ['Moving out', 'Not using it', 'Too complicated', 'Missing something', 'Privacy', 'Something else']
+
+/** Delete apartment (its creator only) or delete account. Deleting an account first asks why (optional), then for the PIN. */
 export function DeleteConfirm({ what, onCancel }: { what: 'apartment' | 'account'; onCancel: () => void }) {
   const { apartment, user, deleteAccount, deleteApartment } = useFlat()
-  const [pin, setPin] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [step, setStep] = useState<'why' | 'pin'>(what === 'account' ? 'why' : 'pin')
+  const [reason, setReason] = useState<string>()
+  const [note, setNote] = useState('')
   if (!apartment || !user) return null
   const isCreator = apartment.admin_id === user.id
   const text =
@@ -344,38 +598,36 @@ export function DeleteConfirm({ what, onCancel }: { what: 'apartment' | 'account
       : isCreator
         ? 'This deletes your account and your history. Your apartment passes to another flatmate, or is deleted if you live there alone.'
         : 'This deletes your account and takes you out of the apartment and every chore rotation.'
-  return (
-    <form
-      className="flex flex-col items-center gap-4"
-      onSubmit={async (e) => {
-        e.preventDefault()
-        if (pin.length !== 4) return
-        setBusy(true)
-        const err = what === 'apartment' ? await deleteApartment(pin) : await deleteAccount(pin)
-        setBusy(false)
-        if (err) setError(err)
-      }}
-    >
-      <p className="text-sm text-muted-foreground">{text} This can’t be undone.</p>
-      <Label htmlFor="danger-pin">Type your PIN to confirm</Label>
-      <OtpInput
-        id="danger-pin"
-        length={4}
-        mask
-        value={pin}
-        status={error ? 'error' : 'idle'}
-        message={error ?? undefined}
-        onValueChange={(v) => {
-          setPin(v)
-          setError(null)
+
+  if (step === 'why')
+    return (
+      <FeedbackForm
+        title="Before you go"
+        text="Why are you deleting your account? It’s optional and doesn’t include your name."
+        reasons={LEAVE_REASONS}
+        reason={reason}
+        onReasonChange={setReason}
+        comment={note}
+        onCommentChange={setNote}
+        onSkip={() => {
+          setReason(undefined)
+          setNote('')
+          setStep('pin')
         }}
+        onContinue={() => setStep('pin')}
       />
-      <Button type="submit" size="lg" variant="destructive" className="h-12 w-full" disabled={pin.length !== 4 || busy}>
-        {busy ? <MessageLoading /> : what === 'apartment' ? 'Delete apartment' : 'Delete account'}
-      </Button>
-      <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={onCancel}>
-        Keep it
-      </Button>
-    </form>
+    )
+
+  return (
+    <PinConfirm
+      icon={what === 'apartment' ? Trash2 : UserX}
+      tone="danger"
+      title={what === 'apartment' ? `Delete ${apartment.name}?` : 'Delete your account?'}
+      text={`${text} This can’t be undone.`}
+      confirmLabel={what === 'apartment' ? 'Delete apartment' : 'Delete account'}
+      cancelLabel={what === 'account' ? 'Back' : 'Keep it'}
+      onCancel={what === 'account' ? () => setStep('why') : onCancel}
+      onConfirm={(pin) => (what === 'apartment' ? deleteApartment(pin) : deleteAccount(pin, { reason, note }))}
+    />
   )
 }

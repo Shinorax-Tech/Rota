@@ -39,6 +39,8 @@ export type OtpInputProps = {
   /** Dots instead of digits */
   mask?: boolean;
   disabled?: boolean;
+  /** Puts the cursor in the cells straight away (opens the number pad on a phone) */
+  autoFocus?: boolean;
   id?: string;
   "aria-label"?: string;
   "aria-describedby"?: string;
@@ -87,6 +89,7 @@ export function OtpInput({
   message,
   mask = false,
   disabled = false,
+  autoFocus,
   id,
   "aria-label": ariaLabel,
   "aria-describedby": describedBy,
@@ -242,6 +245,7 @@ export function OtpInput({
         {/* A plain numeric text field (not a password field), so phones show the number pad
             and don't offer to make up a long password with letters and symbols */}
         <input
+          autoFocus={autoFocus}
           aria-describedby={[message ? messageId : undefined, describedBy].filter(Boolean).join(" ") || undefined}
           aria-invalid={isError || undefined}
           aria-label={ariaLabel}

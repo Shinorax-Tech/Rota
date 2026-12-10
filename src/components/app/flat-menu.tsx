@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Bell,
   ChevronDown,
+  DoorOpen,
   Download,
   ImagePlus,
+  KeyRound,
   LogOut,
   Map as MapIcon,
   NotebookText,
@@ -27,8 +29,10 @@ import {
   Appearance,
   DeleteConfirm,
   FlatPhotoSettings,
+  HandOverFlat,
   InviteFlatmates,
   JoinRequests,
+  LeaveFlat,
   Profile,
   SoundsAndVibration,
   WhosHome,
@@ -144,7 +148,7 @@ export function FlatMenu() {
         {
           id: 'people',
           icon: Users,
-          title: 'Who’s home',
+          title: isAdmin ? 'Flatmates and admins' : 'Who’s home',
           hint: `${people} flatmate${people === 1 ? '' : 's'}${away ? ` · ${away} away` : ''}`,
           detail: <WhosHome />,
         },
@@ -178,6 +182,17 @@ export function FlatMenu() {
       label: 'Account',
       rows: [
         { id: 'logout', icon: LogOut, title: 'Log out', onSelect: logout },
+        ...(isCreator && people > 1
+          ? [{ id: 'handover', icon: KeyRound, title: 'Hand the flat over', hint: 'Make a flatmate the owner', detail: <HandOverFlat onDone={back} /> }]
+          : []),
+        {
+          id: 'leave',
+          icon: DoorOpen,
+          title: 'Leave flat',
+          hint: isCreator ? 'Hand it over first' : 'Your account stays',
+          tone: 'danger' as const,
+          detail: <LeaveFlat onDone={closeFlatMenu} goTo={(p) => setFlatMenuPanel(p || null)} />,
+        },
         ...(isCreator
           ? [{ id: 'delete-apartment', icon: Trash2, title: 'Delete apartment', tone: 'danger' as const, detail: <DeleteConfirm what="apartment" onCancel={back} /> }]
           : []),
