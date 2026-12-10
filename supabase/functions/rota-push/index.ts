@@ -290,12 +290,14 @@ async function finished(flat: string, user: string, week: string) {
 
 /** A new group chat message goes to everyone else in the flat. Only fresh messages, so a replayed call can't spam. */
 async function chat(flat: string, id: string) {
-  const { data: m } = await db.from('flat_messages').select('author, body, created_at').eq('flat', flat).eq('id', id).maybeSingle()
+  const { data: m } = await db.from('flat_messages').select('*').eq('flat', flat).eq('id', id).maybeSingle()
   if (!m || Date.now() - Date.parse(m.created_at) > 2 * 60 * 1000) return 0
   const [people, { data: apt }] = await Promise.all([membersOf(flat), db.from('apartments').select('name').eq('id', flat).maybeSingle()])
   if (!m.author || !people.some((p) => p.id === m.author)) return 0
   const others = people.filter((p) => p.id !== m.author).map((p) => p.id)
-  const text = (m.body as string).replace(/\s+/g, ' ').trim()
+  const words = (m.body as string).replace(/\s+/g, ' ').trim()
+  // Photos (chat-photos.sql) show as "📷 Photo", or the caption with a camera in front
+  const text = m.photo ? (words ? `📷 ${words}` : '📷 Photo') : words
   return tell(flat, others, 'chat', {
     title: `${nameIn(people, m.author)} · ${apt?.name ?? 'Flat chat'}`,
     body: text.length > 140 ? `${text.slice(0, 139)}…` : text,

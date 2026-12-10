@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { notify } from './push'
 import { useFlat } from './store'
 import { errorToast } from '@/components/ui/toast1'
+import { CHAT_PHOTOS, compressPhoto } from './photo'
 
 /** One message in the flat's group chat (table flat_messages, see supabase/chat.sql) */
 export type ChatMessage = {
@@ -13,6 +14,10 @@ export type ChatMessage = {
   created_at: string
   /** Set by the server when the text was changed (chat-actions.sql) */
   edited_at?: string | null
+  /** Storage path of an attached photo, "<flat>/<id>.jpg" (chat-photos.sql) */
+  photo?: string | null
+  /** On my phone only: the photo while it uploads */
+  localPhoto?: string
   /** Shown while it's being sent */
   pending?: boolean
 }
@@ -41,6 +46,8 @@ type ChatCtx = {
   /** Editing and reactions need chat-actions.sql; false until it has been run */
   actionsReady: boolean
   send(body: string): Promise<boolean>
+  /** Shrink and upload a photo, then post it with an optional caption */
+  sendPhoto(file: Blob, caption: string): Promise<boolean>
   remove(id: string): Promise<void>
   /** Change the text of one of my messages */
   edit(id: string, body: string): Promise<boolean>
@@ -99,7 +106,7 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
       .channel(`chat-${flat}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'flat_messages', filter: `flat=eq.${flat}` }, (p) => {
         const m = p.new as ChatMessage
-        setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev.map((x) => (x.id === m.id ? m : x)) : [...prev, m].sort(sortByTime)))
+        setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev.map((x) => (x.id === m.id ? { ...m, localPhoto: x.localPhoto } : x)) : [...prev, m].sort(sortByTime)))
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'flat_messages', filter: `flat=eq.${flat}` }, (p) => {
         const m = p.new as ChatMessage
@@ -170,18 +177,63 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
     [flat, user],
   )
 
+  const sendPhoto = useCallback(
+    async (file: Blob, raw: string) => {
+      if (!flat || !user) return false
+      const body = raw.trim().slice(0, 2000)
+      const id = crypto.randomUUID()
+      const photo = `${flat}/${id}.jpg`
+      let blob: Blob
+      try {
+        blob = await compressPhoto(file)
+      } catch (e) {
+        console.error('Photo compress failed', e)
+        errorToast('Couldn’t read that photo', 'Try a different one.')
+        return false
+      }
+      const localPhoto = URL.createObjectURL(blob)
+      const temp: ChatMessage = { id, flat, author: user.id, body, photo, localPhoto, created_at: new Date().toISOString(), pending: true }
+      setMessages((prev) => [...prev, temp])
+      const fail = (title: string, detail?: string) => {
+        setMessages((prev) => prev.filter((m) => m.id !== id))
+        URL.revokeObjectURL(localPhoto)
+        errorToast(title, detail ?? (navigator.onLine ? 'Try again in a moment.' : 'You’re offline. Try again when you’re back online.'))
+        return false
+      }
+      const up = await supabase.storage.from(CHAT_PHOTOS).upload(photo, blob, { contentType: 'image/jpeg', upsert: false })
+      if (up.error) {
+        console.error('Photo upload failed', up.error)
+        return fail('Photo not sent', /bucket|not found/i.test(up.error.message) ? 'Photos aren’t switched on yet.' : undefined)
+      }
+      const { data, error } = await supabase.from('flat_messages').insert({ id, flat, author: user.id, body, photo }).select('*').single()
+      if (error) {
+        console.error('Photo message failed', error)
+        void supabase.storage.from(CHAT_PHOTOS).remove([photo])
+        return fail('Photo not sent', /photo/i.test(error.message) ? 'Photos aren’t switched on yet.' : undefined)
+      }
+      // Keep showing the local copy so the bubble doesn't flicker while the link loads
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...(data as ChatMessage), localPhoto } : m)).sort(sortByTime))
+      notify({ kind: 'chat', flat, id })
+      return true
+    },
+    [flat, user],
+  )
+
   const remove = useCallback(async (id: string) => {
     let removed: ChatMessage | undefined
     setMessages((prev) => {
       removed = prev.find((m) => m.id === id)
       return prev.filter((m) => m.id !== id)
     })
+    // The photo goes first: once the message is gone, the rules can't tell it was mine
+    const photo = removed?.photo ?? messages.find((m) => m.id === id)?.photo
+    if (photo) await supabase.storage.from(CHAT_PHOTOS).remove([photo])
     const { error } = await supabase.from('flat_messages').delete().eq('id', id)
     if (error) {
       if (removed) setMessages((prev) => [...prev, removed!].sort(sortByTime))
       errorToast('Couldn’t delete that', 'Try again in a moment.')
     }
-  }, [])
+  }, [messages])
 
   const edit = useCallback(
     async (id: string, raw: string) => {
@@ -220,7 +272,7 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
     [flat, user, reactions, actionsReady],
   )
 
-  const value: ChatCtx = { messages, loading, missing, unread, open, reactions, actionsReady, send, remove, edit, toggleReaction }
+  const value: ChatCtx = { messages, loading, missing, unread, open, reactions, actionsReady, send, sendPhoto, remove, edit, toggleReaction }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

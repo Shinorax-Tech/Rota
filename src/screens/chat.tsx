@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpIcon, CopyIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpIcon, CopyIcon, ImagePlusIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { Chat, ChatInputArea, ChatInputField, ChatInputSubmit, type ChatSubmitEvent } from '@/components/ui/chat'
 import {
   AlertDialog,
@@ -13,12 +13,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Button } from '@/components/ui/button'
+import ImagePreview from '@/components/ui/image-preview'
+import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group'
 import { MessageLoading } from '@/components/ui/message-loading'
 import MessageList, { type ListMessage, type ListPerson, type ListReaction } from '@/components/ui/scroll-area6'
 import { errorToast, infoToast } from '@/components/ui/toast1'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { useChat, type ChatMessage } from '@/lib/chat'
 import { useFlat } from '@/lib/store'
+import { usePhotoUrl } from '@/lib/photo'
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 const HINT_KEY = 'rota.chat.options-hint'
@@ -41,12 +44,34 @@ const markUsed = () => {
     /* private mode */
   }
 }
+/** A message's photo: thumbnail in the bubble, full-screen on tap (21st Image Preview) */
+function ChatPhoto({ message }: { message?: ChatMessage }) {
+  const url = usePhotoUrl(message?.photo, message?.localPhoto)
+  return <ImagePreview src={url} alt="Photo in the flat chat" className="aspect-square w-56 max-w-full rounded-xl" />
+}
+
+/** What a message says, for places that show it as text */
+const preview = (m?: ChatMessage) => (m ? m.body || (m.photo ? '📷 Photo' : '') : '')
+
 const FORMER: ListPerson = { name: 'Former flatmate', color: '#a3a3a3', avatarUrl: null }
 
 /** The flat's group chat, the Chat tab: 21st Scroll Area message list + joyco Chat input */
 export function ChatScreen() {
   const { state, user, apartment } = useFlat()
-  const { messages, loading, missing, reactions, send, remove, edit, toggleReaction } = useChat()
+  const { messages, loading, missing, reactions, send, sendPhoto, remove, edit, toggleReaction } = useChat()
+  const [staged, setStaged] = useState<{ file: File; url: string }>()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const stage = (file?: File) => {
+    if (staged) URL.revokeObjectURL(staged.url)
+    setStaged(file ? { file, url: URL.createObjectURL(file) } : undefined)
+  }
+  const sendStaged = (caption: string) => {
+    if (!staged) return
+    const { file, url } = staged
+    setStaged(undefined)
+    setInput('')
+    void sendPhoto(file, caption).finally(() => URL.revokeObjectURL(url))
+  }
   const [input, setInput] = useState('')
   const [acting, setActing] = useState<ChatMessage>()
   const [editing, setEditing] = useState<ChatMessage>()
@@ -64,7 +89,7 @@ export function ChatScreen() {
 
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
   const list: ListMessage[] = useMemo(
-    () => messages.map((m) => ({ id: m.id, authorId: m.author, body: m.body, createdAt: m.created_at, edited: !!m.edited_at, pending: m.pending })),
+    () => messages.map((m) => ({ id: m.id, authorId: m.author, body: m.body, createdAt: m.created_at, edited: !!m.edited_at, pending: m.pending, hasPhoto: !!m.photo })),
     [messages],
   )
 
@@ -103,6 +128,7 @@ export function ChatScreen() {
       void edit(m.id, e.message)
       return
     }
+    if (staged) return sendStaged(e.message)
     setInput('')
     void send(e.message)
   }
@@ -147,6 +173,7 @@ export function ChatScreen() {
             person={person}
             reactionsFor={(id) => grouped.get(id) ?? []}
             onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
+            renderPhoto={(m) => <ChatPhoto message={byId.get(m.id)} />}
             hintId={hintOn ? messages.findLast((m) => !m.pending)?.id : undefined}
             onOpenActions={(m) => {
               markUsed()
@@ -175,21 +202,55 @@ export function ChatScreen() {
           />
 
           <div>
+            {staged && !editing && (
+              <div className="mb-2 flex items-center gap-3 rounded-2xl border bg-background p-2 pr-3 text-sm">
+                <img src={staged.url} alt="Photo to send" className="size-12 shrink-0 rounded-lg object-cover" />
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">Add a caption if you like, then send.</p>
+                <button type="button" onClick={() => stage()} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Remove photo">
+                  <XIcon className="size-4" />
+                </button>
+              </div>
+            )}
             {editing && (
               <div className="mb-2 flex items-center gap-2 rounded-2xl border bg-background px-3 py-2 text-sm">
                 <PencilIcon className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1 leading-tight">
                   <p className="text-xs font-medium">Editing message</p>
-                  <p className="truncate text-xs text-muted-foreground">{editing.body}</p>
+                  <p className="truncate text-xs text-muted-foreground">{preview(editing)}</p>
                 </div>
                 <button type="button" onClick={stopEditing} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Cancel editing">
                   <XIcon className="size-4" />
                 </button>
               </div>
             )}
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                stage(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
             <ChatInputArea className="bg-background">
+              {!editing && (
+                <InputGroupAddon align="inline-start" className="pl-2">
+                  <InputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    className="size-9 rounded-full text-muted-foreground"
+                    disabled={missing}
+                    onClick={() => fileInput.current?.click()}
+                    aria-label="Add a photo"
+                  >
+                    <ImagePlusIcon className="size-5" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
               <ChatInputField
                 multiline
+                className={editing ? undefined : 'pl-1!'}
                 placeholder={missing ? 'Chat isn’t on yet' : 'Message the flat'}
                 aria-label="Message"
                 maxLength={2000}
@@ -198,9 +259,13 @@ export function ChatScreen() {
                 value={input}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInput(e.target.value)}
               />
-              <ChatInputSubmit disabled={!input.trim() || missing || (!!editing && input.trim() === editing.body)}>
+              <ChatInputSubmit
+                disabled={missing || (!input.trim() && !staged) || (!!editing && input.trim() === editing.body)}
+                type={staged && !editing && !input.trim() ? 'button' : 'submit'}
+                onClick={staged && !editing && !input.trim() ? () => sendStaged('') : undefined}
+              >
                 <ArrowUpIcon className="size-[1.2em]" />
-                <span className="sr-only">{editing ? 'Save edit' : 'Send'}</span>
+                <span className="sr-only">{editing ? 'Save edit' : staged ? 'Send photo' : 'Send'}</span>
               </ChatInputSubmit>
             </ChatInputArea>
           </div>
@@ -212,7 +277,7 @@ export function ChatScreen() {
           <div className="mx-auto w-full max-w-md pb-[max(1rem,env(safe-area-inset-bottom))]">
             <DrawerHeader>
               <DrawerTitle>{mine ? 'Your message' : `${acting ? person(acting.author).name : ''}’s message`}</DrawerTitle>
-              <DrawerDescription className="line-clamp-2">“{acting?.body}”</DrawerDescription>
+              <DrawerDescription className="line-clamp-2">{acting?.body ? `“${acting.body}”` : preview(acting)}</DrawerDescription>
             </DrawerHeader>
             <div className="flex justify-between gap-1 px-4 pb-3" role="group" aria-label="React">
               {QUICK_REACTIONS.map((emoji) => (
@@ -229,9 +294,11 @@ export function ChatScreen() {
               ))}
             </div>
             <div className="flex flex-col gap-2 px-4">
-              <Button variant="outline" size="lg" className="justify-start gap-3" onClick={() => acting && void copy(acting)}>
-                <CopyIcon className="size-4" /> Copy
-              </Button>
+              {!!acting?.body && (
+                <Button variant="outline" size="lg" className="justify-start gap-3" onClick={() => acting && void copy(acting)}>
+                  <CopyIcon className="size-4" /> Copy
+                </Button>
+              )}
               {mine && (
                 <>
                   <Button
@@ -246,7 +313,7 @@ export function ChatScreen() {
                       focusInput()
                     }}
                   >
-                    <PencilIcon className="size-4" /> Edit
+                    <PencilIcon className="size-4" /> {acting?.photo && !acting.body ? 'Add a caption' : 'Edit'}
                   </Button>
                   <Button
                     variant="outline"
@@ -270,7 +337,10 @@ export function ChatScreen() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this message?</AlertDialogTitle>
-            <AlertDialogDescription className="line-clamp-3">“{deleting?.body}”</AlertDialogDescription>
+            <AlertDialogDescription className="line-clamp-3">
+              {deleting?.body ? `“${deleting.body}”` : preview(deleting)}
+              {deleting?.photo ? ' The photo is deleted too.' : ''}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep it</AlertDialogCancel>
