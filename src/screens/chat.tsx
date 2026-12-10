@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { format, isSameDay, isToday, isYesterday } from 'date-fns'
-import { ArrowLeft, ArrowUpIcon } from 'lucide-react'
+import { ArrowUpIcon } from 'lucide-react'
 import {
   Chat,
   ChatInputArea,
@@ -24,7 +24,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { useChat, type ChatMessage } from '@/lib/chat'
@@ -36,10 +35,10 @@ const dayLabel = (d: Date) => (isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterda
 const sameGroup = (a?: ChatMessage, b?: ChatMessage) =>
   !!a && !!b && a.author === b.author && isSameDay(new Date(a.created_at), new Date(b.created_at)) && Date.parse(b.created_at) - Date.parse(a.created_at) < 5 * 60 * 1000
 
-/** The flat's group chat, full screen over the tabs (21st Chat by joyco) */
+/** The flat's group chat, the Chat tab (21st Chat by joyco) */
 export function ChatScreen() {
   const { state, user, apartment } = useFlat()
-  const { messages, loading, missing, send, remove, setOpen } = useChat()
+  const { messages, loading, missing, send, remove } = useChat()
   const [input, setInput] = useState('')
   const [deleting, setDeleting] = useState<ChatMessage>()
   const press = useRef<number>(undefined)
@@ -62,10 +61,7 @@ export function ChatScreen() {
 
   return (
     <div className="flex h-full flex-col bg-muted/30">
-      <header className="mx-auto flex w-full max-w-xl items-center gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
-        <Button variant="ghost" size="icon" aria-label="Back" onClick={() => setOpen(false)}>
-          <ArrowLeft className="size-5" />
-        </Button>
+      <header className="mx-auto flex w-full max-w-xl items-center gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3">
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate font-semibold">{apartment?.name ?? 'Flat'} chat</p>
           <p className="truncate text-xs text-muted-foreground">{state.members.map((m) => m.name).join(', ')}</p>
@@ -78,7 +74,7 @@ export function ChatScreen() {
       </header>
 
       <Chat onSubmit={onSubmit}>
-        <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3 px-4 pb-3">
           <ChatViewport className="min-h-0 flex-1 rounded-3xl">
             <ChatMessages className="w-full py-2">
               {loading ? (
