@@ -201,6 +201,16 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Changing theme swaps every colour at once instead of animating each one */
+.theme-switching, .theme-switching * { transition: none !important; }
+
+/* ─── Dark mode tweaks for Rota's own surfaces ─────────────────────────── */
+.dark .glass {
+  background: rgb(25 19 31 / 0.85);
+}
+/* The pastel blobs stay bright (they are the brand) but glow a little less at night */
+.dark .blob { filter: saturate(0.9) brightness(0.92); }
+
 /* Chat: the faint "more options" label that now and then appears next to a message's ⋯ */
 @keyframes rota-hint {
   0%, 8% { opacity: 0; transform: translateX(-2px); }

@@ -210,6 +210,18 @@ const CSS = `
     --overlay-bg: rgba(255,255,255,0.6);
     --btn-bg: rgba(0,0,0,0.05); --btn-hover-bg: rgba(0,0,0,0.1);
   }
+  /* Rota dark mode: Cue's dark palette with Rota's purple-tinted surfaces */
+  .dark .cue-cal, .dark .cue-cal-card, .dark .cue-cal-overlay {
+    --bg-color: #19131f; --text-primary: #f4f1fa; --text-secondary: #a69cb6; --text-muted: #7d7389;
+    --cell-bg: #241c2e; --cell-hover: #2a2136; --cell-border: rgba(255,255,255,0.05); --cell-border-hover: rgba(255,255,255,0.14);
+    --cell-shadow-hover: 0 12px 24px rgba(0,0,0,0.4);
+    --header-bg: #241c2e; --header-active-bg: #33293f;
+    --icon-color: #f4f1fa;
+    --card-bg: #1d1626; --card-border: rgba(255,255,255,0.08);
+    --card-shadow: 0 30px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06);
+    --overlay-bg: rgba(13,10,20,0.6);
+    --btn-bg: rgba(255,255,255,0.06); --btn-hover-bg: rgba(255,255,255,0.12);
+  }
   .cue-cal {
     display: flex; flex-direction: column; gap: 6px; width: 100%;
     background: var(--bg-color); color: var(--text-primary);
