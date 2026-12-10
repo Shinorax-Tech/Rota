@@ -74,14 +74,16 @@ self.addEventListener('push', (e) => {
   } catch {
     if (e.data) msg.body = e.data.text()
   }
+  // The morning reminder also puts today's count on the home screen icon
+  const badge = typeof msg.badge === 'number' && self.navigator.setAppBadge ? self.navigator.setAppBadge(msg.badge).catch(() => {}) : null
   e.waitUntil(
-    self.registration.showNotification(msg.title, {
+    Promise.all([badge, self.registration.showNotification(msg.title, {
       body: msg.body,
       tag: msg.tag,
       icon: '/icon-192.png',
       badge: '/badge-96.png',
       data: { url: msg.url || '/' },
-    }),
+    })]),
   )
 })
 

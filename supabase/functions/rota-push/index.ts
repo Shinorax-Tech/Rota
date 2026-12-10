@@ -21,7 +21,7 @@ const KINDS = ['chores', 'swaps', 'joins', 'reactions', 'shopping', 'money', 'me
 type Kind = (typeof KINDS)[number]
 type Prefs = { master: boolean } & Record<Kind, boolean>
 const DEFAULT_PREFS = Object.fromEntries([['master', true], ...KINDS.map((k) => [k, true])]) as Prefs
-type Msg = { title: string; body: string; tag: string; url?: string }
+type Msg = { title: string; body: string; tag: string; url?: string; badge?: number }
 
 let secrets: Record<string, string> | null = null
 async function loadSecrets() {
@@ -124,6 +124,7 @@ async function daily() {
         title: titles.length === 1 ? `${titles[0]} is yours today` : `${titles.length} jobs are yours today`,
         body: titles.length === 1 ? 'Tick it off in Rota when it’s done.' : titles.join(' · '),
         tag: `chores-${day}`,
+        badge: titles.length,
       })
     }
   }

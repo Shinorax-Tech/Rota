@@ -5,6 +5,7 @@ import { InstallProvider } from '@/components/app/install-prompt'
 import { RemindersPopup } from '@/components/app/reminders'
 import { RotaToaster } from '@/components/ui/toast1'
 import { FlatProvider, useFlat } from '@/lib/store'
+import { useAppBadge } from '@/lib/app-badge'
 import { FullPageLoading } from '@/components/app/full-page-loading'
 import { MessageLoading } from '@/components/ui/message-loading'
 
@@ -41,7 +42,8 @@ const navItems = tabs.map(({ label, icon: Icon, accent }) => ({
 }))
 
 function Shell() {
-  const { ready, user, apartment, me } = useFlat()
+  const { ready, user, apartment, me, state } = useFlat()
+  useAppBadge(state, apartment ? me?.id : undefined)
   // A notification can open a tab directly, e.g. /?tab=house
   const scroller = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState(() => {

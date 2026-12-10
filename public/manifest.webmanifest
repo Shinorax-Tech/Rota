@@ -40,5 +40,59 @@
       "platform": "webapp",
       "url": "https://rota-task.netlify.app/manifest.webmanifest"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "This week",
+      "short_name": "This week",
+      "description": "Your jobs this week",
+      "url": "/?tab=this%20week",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Calendar",
+      "short_name": "Calendar",
+      "description": "The flat calendar",
+      "url": "/?tab=calendar",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Chores",
+      "short_name": "Chores",
+      "description": "Who has which chore",
+      "url": "/?tab=chores",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Together",
+      "short_name": "Together",
+      "description": "Shopping list and money",
+      "url": "/?tab=together",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

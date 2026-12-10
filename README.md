@@ -43,6 +43,15 @@ another admin: `insert into platform_admins (user_id) select id from users where
 - Switch someone to **Away** on the House tab and every chore rotates between the people at home.
 - When someone joins, they're added to every chore and the chores are spread so people get different ones each week.
 
+## Home screen
+
+- **Icon badge**: the home screen icon shows how many of your jobs are due today or late
+  (iPhone with iOS 16.4+ once Rota is on the home screen with notifications on, Android, Windows, macOS).
+  The app keeps it up to date, and the 8:00 reminder sets it too.
+- **Shortcuts**: long-press the Rota icon on Android (or right-click it on Windows/macOS) to jump straight to
+  This week, Calendar, Chores or Together. iPhone doesn't offer shortcuts for web apps.
+- A real home screen widget needs the native app wrapper; browsers on Android and iPhone don't let web apps add one.
+
 ## UI components
 
 Every UI component comes from [21st.dev](https://21st.dev):
