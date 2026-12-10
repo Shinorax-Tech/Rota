@@ -10,6 +10,9 @@
 // POST {"kind":"chat","flat","id"}              a new message in the flat's group chat
 // It looks everything up itself, so callers can't choose who gets what text.
 // Calls from the app must carry a flatmate's session token (supabase-js adds it).
+//
+// Pass C (custom repeats): chores can now repeat every N days, weeks or months. The
+// rotation below follows the app's occurrences() in src/lib/rotation.ts.
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -66,37 +69,79 @@ function berlinToday() {
   const monday = new Date(d.getTime() - (weekday - 1) * 86400000)
   return { day: parts, weekday, weekKey: monday.toISOString().slice(0, 10) }
 }
-const weeksBetween = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / (7 * 86400000))
+const DAY = 86400000
+const utc = (s: string) => new Date(`${s}T00:00:00Z`)
+const iso = (d: Date) => d.toISOString().slice(0, 10)
+const addDays = (s: string, n: number) => iso(new Date(utc(s).getTime() + n * DAY))
+const daysBetween = (a: string, b: string) => Math.round((utc(a).getTime() - utc(b).getTime()) / DAY)
+const weeksBetween = (a: string, b: string) => Math.round(daysBetween(a, b) / 7)
+const mondayOf = (s: string) => addDays(s, -((utc(s).getUTCDay() + 6) % 7))
+const monthNo = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth()
+const mod = (n: number, m: number) => ((n % m) + m) % m
 
-type Chore = { id: string; title: string; dueWeekday: number; rotation: string[]; anchorWeek: string; repeat?: 'weekly' | 'fortnightly' | 'monthly' }
+type Chore = {
+  id: string
+  title: string
+  dueWeekday: number
+  rotation: string[]
+  anchorWeek: string
+  repeat?: 'weekly' | 'fortnightly' | 'monthly' | 'custom'
+  custom?: { every: number; unit: 'day' | 'week' | 'month'; monthDay?: number }
+  anchorDate?: string
+}
+type Occ = { day: string; turn: number; key: string }
 
-/** Same rule as the app's turnIn(): which turn falls in this week, or null when the chore isn't due */
-function turnIn(chore: Chore, weekKey: string): number | null {
+/** Same rule as the app's occurrences(): every time this chore comes round in the week starting at weekKey */
+function occurrences(chore: Chore, weekKey: string): Occ[] {
+  const due = addDays(weekKey, chore.dueWeekday - 1)
   const n = weeksBetween(weekKey, chore.anchorWeek)
   const repeat = chore.repeat ?? 'weekly'
-  if (repeat === 'weekly') return n
-  if (repeat === 'fortnightly') return n % 2 === 0 ? n / 2 : null
-  const dueOf = (wk: string) => new Date(Date.parse(`${wk}T00:00:00Z`) + (chore.dueWeekday - 1) * 86400000)
-  const monthNo = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth()
-  const due = dueOf(weekKey)
-  if (due.getUTCDate() > 7) return null
-  const anchorDue = dueOf(chore.anchorWeek)
-  return monthNo(due) - (monthNo(anchorDue) + (anchorDue.getUTCDate() > 7 ? 1 : 0))
+  if (repeat === 'weekly') return [{ day: due, turn: n, key: weekKey }]
+  if (repeat === 'fortnightly') return n % 2 === 0 ? [{ day: due, turn: n / 2, key: weekKey }] : []
+  if (repeat === 'monthly') {
+    if (utc(due).getUTCDate() > 7) return []
+    const anchorDue = utc(addDays(chore.anchorWeek, chore.dueWeekday - 1))
+    return [{ day: due, turn: monthNo(utc(due)) - (monthNo(anchorDue) + (anchorDue.getUTCDate() > 7 ? 1 : 0)), key: weekKey }]
+  }
+  const c = chore.custom ?? { every: 1, unit: 'week' as const }
+  const every = Math.max(1, Math.round(c.every))
+  const start = chore.anchorDate ?? chore.anchorWeek
+  if (c.unit === 'week') {
+    const w = weeksBetween(weekKey, mondayOf(start))
+    return mod(w, every) === 0 ? [{ day: due, turn: w / every, key: weekKey }] : []
+  }
+  const out: Occ[] = []
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(weekKey, i)
+    if (c.unit === 'day') {
+      const k = daysBetween(day, start)
+      if (mod(k, every) === 0) out.push({ day, turn: k / every, key: day })
+    } else {
+      const d = utc(day)
+      const m = monthNo(d) - monthNo(utc(start))
+      const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+      const md = c.monthDay ?? 1
+      const target = md <= 0 ? last : Math.min(md, last)
+      if (mod(m, every) === 0 && d.getUTCDate() === target) out.push({ day, turn: m / every, key: weekKey })
+    }
+  }
+  return out
 }
 
-/** Same rule as the app: rotate through the people who are home, then apply accepted swaps */
-function assignee(chore: Chore, home: Set<string>, weekKey: string, swaps: Array<{ choreId: string; weekKey: string; from: string; to: string; status: string }>) {
+type SwapRow = { choreId: string; weekKey: string; from: string; to: string; status: string }
+
+/** Same rule as the app: rotate through the people who take part (not on a break), then apply accepted swaps */
+function assignee(chore: Chore, home: Set<string>, occ: Occ, swaps: SwapRow[]) {
   const order = chore.rotation.filter((id) => home.has(id))
-  const n = turnIn(chore, weekKey)
-  if (!order.length || n === null) return undefined
-  let who = order[((n % order.length) + order.length) % order.length]
-  const swap = swaps.find((s) => s.choreId === chore.id && s.weekKey === weekKey && s.status === 'accepted' && s.from === who)
+  if (!order.length) return undefined
+  let who = order[mod(occ.turn, order.length)]
+  const swap = swaps.find((s) => s.choreId === chore.id && s.weekKey === occ.key && s.status === 'accepted' && s.from === who)
   if (swap) who = swap.to
   return who
 }
 
 async function daily() {
-  const { weekday, weekKey, day } = berlinToday()
+  const { weekKey, day } = berlinToday()
   const { data: apts } = await db.from('apartments').select('id')
   let sent = 0
   for (const { id: flat } of apts ?? []) {
@@ -109,12 +154,14 @@ async function daily() {
     const rows = items.data ?? []
     const chores = rows.filter((r) => r.col === 'chores').map((r) => r.data as Chore)
     const done = new Set(rows.filter((r) => r.col === 'completions').map((r) => r.data.id as string))
-    const swaps = (extras.data ?? []).map((r) => r.data)
+    const swaps = (extras.data ?? []).map((r) => r.data as SwapRow)
     const due = new Map<string, string[]>()
     const add = (who: string | undefined, title: string) => who && due.set(who, [...(due.get(who) ?? []), title])
     for (const c of chores) {
-      if (c.dueWeekday !== weekday || done.has(`${c.id}_${weekKey}`)) continue
-      add(assignee(c, home, weekKey, swaps), c.title)
+      for (const o of occurrences(c, weekKey)) {
+        if (o.day !== day || done.has(`${c.id}_${o.key}`)) continue
+        add(assignee(c, home, o, swaps), c.title)
+      }
     }
     for (const r of rows) if (r.col === 'tasks' && r.data.date === day && !r.data.done) add(r.data.assignee, r.data.title)
     if (!due.size) continue
@@ -268,17 +315,19 @@ async function finished(flat: string, user: string, week: string) {
   if (!people.some((p) => p.id === user)) return 0
   const home = new Set(people.filter((p) => !p.away).map((p) => p.id))
   const rows = items.data ?? []
-  const swaps = (extras.data ?? []).map((r) => r.data)
+  const swaps = (extras.data ?? []).map((r) => r.data as SwapRow)
   const done = new Set(rows.filter((r) => r.col === 'completions').map((r) => r.data.id as string))
-  const weekEnd = new Date(Date.parse(`${week}T00:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10)
+  const weekEnd = addDays(week, 6)
   let mine = 0
   for (const r of rows) {
     if (r.col === 'chores') {
       const c = r.data as Chore & { createdAt?: number }
       if (c.createdAt && new Date(c.createdAt).toISOString().slice(0, 10) > weekEnd) continue
-      if (assignee(c, home, week, swaps) !== user) continue
-      mine++
-      if (!done.has(`${c.id}_${week}`)) return 0
+      for (const o of occurrences(c, week)) {
+        if (assignee(c, home, o, swaps) !== user) continue
+        mine++
+        if (!done.has(`${c.id}_${o.key}`)) return 0
+      }
     } else if (r.col === 'tasks' && r.data.assignee === user && r.data.date >= week && r.data.date <= weekEnd) {
       mine++
       if (!r.data.done) return 0

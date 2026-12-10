@@ -125,6 +125,20 @@ export type Expense = {
   at: number
   /** Who typed it in (may differ from paidBy). Missing on older entries. */
   addedBy?: string
+  /** Receipt photos and PDF bills (receipts bucket, db/receipts.sql) */
+  files?: ExpenseFile[]
+}
+
+/** A receipt or bill attached to an expense */
+export type ExpenseFile = {
+  /** "<flat>/<uuid>.jpg" or ".pdf" in the receipts bucket */
+  path: string
+  kind: 'image' | 'pdf'
+  /** The file's own name, for PDFs ("Rechnung-11-2026.pdf") */
+  name: string
+  /** Bytes */
+  size: number
+  addedBy: string
 }
 
 /** One entry on the flat info board: Wi-Fi, a contact (landlord, Hausmeister…) or a note (quiet hours…) */
