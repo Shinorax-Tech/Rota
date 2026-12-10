@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { addWeeks, endOfMonth, format, isSameDay, startOfDay, startOfISOWeek, startOfMonth } from 'date-fns'
-import { Bath, CalendarDays, CircleCheck, CookingPot, ListTodo, Repeat, ShoppingBasket, Sparkles, Trash2, WashingMachine, Wind } from 'lucide-react'
+import { Bath, CalendarDays, CircleCheck, CookingPot, ListTodo, Repeat, ShoppingBasket, SprayCan, Trash2, WashingMachine, Wind } from 'lucide-react'
 import { AddTaskDrawer } from '@/components/app/add-task-drawer'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
 import { TaskRow } from '@/components/app/task-row'
@@ -134,5 +134,5 @@ function ItemIcon({ item }: { item: WeekItem }) {
   if (/vacuum|mop|hall|floor|sweep/.test(t)) return <Wind {...p} />
   if (/laundry|wash|towel/.test(t)) return <WashingMachine {...p} />
   if (/buy|shop|groceries/.test(t)) return <ShoppingBasket {...p} />
-  return item.kind === 'chore' ? <Sparkles {...p} /> : <ListTodo {...p} />
+  return item.kind === 'chore' ? <SprayCan {...p} /> : <ListTodo {...p} />
 }

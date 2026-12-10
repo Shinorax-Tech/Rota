@@ -78,7 +78,7 @@ export function RemindersPopup() {
           <DrawerDescription className="sr-only">Get a nudge when a chore is yours and when the flat needs you.</DrawerDescription>
           <VerifyIdentity3
             title={done ? 'You’re all set' : 'Turn on notifications'}
-            text="A nudge on the morning your chore is due, plus swaps, reactions, shopping and money. Pick what you want later in House."
+            text="A nudge on the morning your chore is due, plus swaps, reactions, shopping and money. Pick what you want later under your flat’s name, top right."
             status={done ? 'Notifications are on for this phone' : asking ? 'Waiting for you to tap Allow…' : (error ?? 'Notifications are off')}
             waiting={asking}
             done={done}
@@ -114,7 +114,7 @@ const ROWS: Array<Omit<NotificationSetting, 'enabled'> & { id: NotifyKind }> = [
   { id: 'joins', title: 'Join requests', description: 'Someone asks to join (admins)', icon: UserPlus, tint: 'bg-[#e4dcff] text-[#6d4ce0]' },
 ]
 
-/** Notification switches on the House tab (21st Notification Settings Switches) */
+/** Notification switches in the flat menu (21st Notification Settings Switches) */
 export function NotificationSettings() {
   const { state, me, put } = useFlat()
   const push = usePush()

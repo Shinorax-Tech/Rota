@@ -27,6 +27,16 @@ interface AvatarUploadProps<TResult> {
   onChange?: (item: UploadItem<TResult> | null) => void;
   name?: string;
   className?: string;
+  /** Flat photo and other non-profile uses: what the round preview says to screen readers */
+  previewLabel?: string;
+  /** Shown in the circle when there's no photo yet */
+  fallback?: React.ReactNode;
+  cropTitle?: string;
+  /** Output format of the crop. Default WebP. */
+  outputType?: "image/webp" | "image/jpeg";
+  /** Offer "Remove" for the photo that is already saved, not just a fresh upload */
+  removable?: boolean;
+  hint?: string;
 }
 
 function AvatarUpload<TResult = unknown>({
@@ -36,6 +46,12 @@ function AvatarUpload<TResult = unknown>({
   onChange,
   name,
   className,
+  previewLabel = "Change profile photo",
+  fallback,
+  cropTitle = "Crop your photo",
+  outputType = "image/webp",
+  removable = false,
+  hint = "JPG, PNG or WebP. Cropped to a square.",
 }: AvatarUploadProps<TResult>) {
   const crops = useCropQueue();
   const { request } = crops;
@@ -52,16 +68,16 @@ function AvatarUpload<TResult = unknown>({
       name={name}
       className={cn("w-auto flex-row items-center gap-4", className)}
     >
-      <AvatarPreview fallbackSrc={src ?? null} />
+      <AvatarPreview fallbackSrc={src ?? null} label={previewLabel} fallback={fallback} />
       <div className="flex flex-col gap-2">
         <div className="flex gap-2">
           <UploadTrigger>
             <CameraIcon data-icon="inline-start" />
             {src ? "Change photo" : "Upload photo"}
           </UploadTrigger>
-          <AvatarRemove onRemove={() => onChange?.(null)} />
+          <AvatarRemove saved={removable && !!src} onRemove={() => onChange?.(null)} />
         </div>
-        <AvatarHint />
+        <AvatarHint text={hint} />
       </div>
       <ImageCropper
         file={crops.current}
@@ -70,12 +86,12 @@ function AvatarUpload<TResult = unknown>({
         output={{
           maxWidth: size,
           maxHeight: size,
-          type: "image/webp",
-          quality: 0.9,
+          type: outputType,
+          quality: outputType === "image/jpeg" ? 0.85 : 0.9,
         }}
         onCrop={crops.complete}
         onCancel={crops.skip}
-        title="Crop your photo"
+        title={cropTitle}
       />
     </Upload>
   );
@@ -86,7 +102,7 @@ function useAvatarItem() {
   return useUploadSelector(uploader, (state) => state.items.at(-1) ?? null);
 }
 
-function AvatarPreview({ fallbackSrc }: { fallbackSrc: string | null }) {
+function AvatarPreview({ fallbackSrc, label, fallback }: { fallbackSrc: string | null; label: string; fallback?: React.ReactNode }) {
   const item = useAvatarItem();
   const { openFileDialog } = useUploadContext();
   const radius = 46;
@@ -101,7 +117,7 @@ function AvatarPreview({ fallbackSrc }: { fallbackSrc: string | null }) {
     <button
       type="button"
       onClick={openFileDialog}
-      aria-label="Change profile photo"
+      aria-label={label}
       className="group/avatar relative size-20 shrink-0 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <span className="absolute inset-1 flex items-center justify-center overflow-hidden rounded-full bg-muted text-muted-foreground">
@@ -119,7 +135,7 @@ function AvatarPreview({ fallbackSrc }: { fallbackSrc: string | null }) {
           // eslint-disable-next-line @next/next/no-img-element -- remote avatar URL of unknown origin
           <img src={fallbackSrc} alt="" className="size-full object-cover" />
         ) : (
-          <UserIcon className="size-8" aria-hidden />
+          (fallback ?? <UserIcon className="size-8" aria-hidden />)
         )}
         <span className="absolute inset-0 flex items-center justify-center bg-background/60 opacity-0 transition-opacity group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100">
           <CameraIcon className="size-5" aria-hidden />
@@ -169,10 +185,10 @@ function AvatarPreview({ fallbackSrc }: { fallbackSrc: string | null }) {
   );
 }
 
-function AvatarRemove({ onRemove }: { onRemove: () => void }) {
+function AvatarRemove({ onRemove, saved }: { onRemove: () => void; saved: boolean }) {
   const item = useAvatarItem();
   const { uploader } = useUploadContext();
-  if (!item) return null;
+  if (!item && !saved) return null;
   return (
     <NativeButton
       variant="ghost"
@@ -187,7 +203,7 @@ function AvatarRemove({ onRemove }: { onRemove: () => void }) {
   );
 }
 
-function AvatarHint() {
+function AvatarHint({ text }: { text: string }) {
   const item = useAvatarItem();
   if (item?.status === "error" || item?.status === "rejected") {
     return (
@@ -199,7 +215,7 @@ function AvatarHint() {
   }
   return (
     <p className="text-xs text-muted-foreground">
-      JPG, PNG or WebP. Cropped to a square.
+      {text}
     </p>
   );
 }
