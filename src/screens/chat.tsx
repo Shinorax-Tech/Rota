@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { ArrowUpIcon, CopyIcon, HandIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowUpIcon, CopyIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { Chat, ChatInputArea, ChatInputField, ChatInputSubmit, type ChatSubmitEvent } from '@/components/ui/chat'
 import {
   AlertDialog,
@@ -21,12 +21,24 @@ import { useChat, type ChatMessage } from '@/lib/chat'
 import { useFlat } from '@/lib/store'
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
-const HINT_KEY = 'rota.chat.actions-hint'
-const hintSeen = () => {
+const HINT_KEY = 'rota.chat.options-hint'
+/** The faint "more options" label shows on the first visit and then every fourth one, until you've used the menu */
+const shouldHint = () => {
   try {
-    return localStorage.getItem(HINT_KEY) === '1'
+    const seen = JSON.parse(localStorage.getItem(HINT_KEY) ?? '{}') as { opens?: number; used?: boolean }
+    if (seen.used) return false
+    const opens = (seen.opens ?? 0) + 1
+    localStorage.setItem(HINT_KEY, JSON.stringify({ opens }))
+    return opens === 1 || opens % 4 === 0
   } catch {
-    return true
+    return false
+  }
+}
+const markUsed = () => {
+  try {
+    localStorage.setItem(HINT_KEY, JSON.stringify({ used: true }))
+  } catch {
+    /* private mode */
   }
 }
 const FORMER: ListPerson = { name: 'Former flatmate', color: '#a3a3a3', avatarUrl: null }
@@ -39,15 +51,13 @@ export function ChatScreen() {
   const [acting, setActing] = useState<ChatMessage>()
   const [editing, setEditing] = useState<ChatMessage>()
   const [deleting, setDeleting] = useState<ChatMessage>()
-  const [showHint, setShowHint] = useState(() => !hintSeen())
-  const dismissHint = () => {
-    setShowHint(false)
-    try {
-      localStorage.setItem(HINT_KEY, '1')
-    } catch {
-      /* private mode: show it again next time */
-    }
-  }
+  const [hint] = useState(shouldHint)
+  const [hintOn, setHintOn] = useState(hint)
+  useEffect(() => {
+    if (!hint) return
+    const t = window.setTimeout(() => setHintOn(false), 6000)
+    return () => window.clearTimeout(t)
+  }, [hint])
 
   const people = useMemo(() => new Map(state.members.map((m) => [m.id, m])), [state.members])
   const person = (id: string | null): ListPerson => (id && people.get(id)) || FORMER
@@ -137,8 +147,10 @@ export function ChatScreen() {
             person={person}
             reactionsFor={(id) => grouped.get(id) ?? []}
             onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
+            hintId={hintOn ? messages.findLast((m) => !m.pending)?.id : undefined}
             onOpenActions={(m) => {
-              if (showHint) dismissHint()
+              markUsed()
+              setHintOn(false)
               setActing(byId.get(m.id))
             }}
             placeholder={
@@ -163,17 +175,6 @@ export function ChatScreen() {
           />
 
           <div>
-            {showHint && !editing && !loading && !missing && messages.length > 0 && (
-              <div role="status" className="mb-2 flex items-center gap-2 rounded-2xl border border-[#b79cff] bg-[#efe9ff] px-3 py-2 text-sm text-[#1a1420]">
-                <HandIcon className="size-4 shrink-0" />
-                <p className="min-w-0 flex-1 text-xs leading-snug">
-                  Hold a message, or tap <span className="font-semibold">⋯</span>, to react, copy, edit or delete.
-                </p>
-                <button type="button" onClick={dismissHint} className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold hover:bg-white/60">
-                  Got it
-                </button>
-              </div>
-            )}
             {editing && (
               <div className="mb-2 flex items-center gap-2 rounded-2xl border bg-background px-3 py-2 text-sm">
                 <PencilIcon className="size-4 shrink-0 text-muted-foreground" />

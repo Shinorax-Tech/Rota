@@ -200,3 +200,10 @@ html {
 body {
   overscroll-behavior-y: none;
 }
+
+/* Chat: the faint "more options" label that now and then appears next to a message's ⋯ */
+@keyframes rota-hint {
+  0%, 8% { opacity: 0; transform: translateX(-2px); }
+  20%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
