@@ -52,17 +52,15 @@ export function BottomNavBar({ items, value, onChange, className, ariaLabel = "B
             whileTap={{ scale: 0.97 }}
             className={cn(
               "relative flex h-11 items-center justify-center rounded-full transition-colors duration-200",
-              isActive ? "flex-none px-3.5 text-[#1a1420]" : "min-w-0 flex-1 basis-0 px-0 text-[#6b6478] hover:bg-[#1a1420]/5",
-              "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1420]/30",
-            )}
-            style={
               isActive
-                ? {
-                    background: `linear-gradient(168deg, color-mix(in srgb, ${item.accent} 76%, #fff), ${item.accent} 62%)`,
-                    boxShadow: `0 0 0 1px color-mix(in srgb, ${item.accent} 50%, transparent), 0 6px 14px -6px color-mix(in srgb, ${item.accent} 90%, transparent), inset 0 0 0 1px rgba(255,255,255,.42)`,
-                  }
-                : undefined
-            }
+                ? "flex-none bg-[linear-gradient(168deg,color-mix(in_srgb,var(--nav-accent)_76%,#fff),var(--nav-accent)_62%)] px-3.5 text-[#1a1420] shadow-[0_0_0_1px_color-mix(in_srgb,var(--nav-accent)_50%,transparent),0_6px_14px_-6px_color-mix(in_srgb,var(--nav-accent)_90%,transparent),inset_0_0_0_1px_rgba(255,255,255,.42)]"
+                : "min-w-0 flex-1 basis-0 px-0 text-[#6b6478] hover:bg-[#1a1420]/5",
+              "[-webkit-tap-highlight-color:transparent] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1420]/30",
+            )}
+            // The accent goes in through a CSS variable and the pill's colour comes from classes. Putting
+            // boxShadow in style let motion's layout animation keep re-applying it to the old tab,
+            // which left a coloured ring behind.
+            style={{ ["--nav-accent" as string]: item.accent }}
             onClick={() => onChange(idx)}
             aria-label={item.label}
             aria-current={isActive ? "page" : undefined}
