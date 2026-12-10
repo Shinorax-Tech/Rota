@@ -257,7 +257,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (error) return error.message
       const res = data as { id?: string; error?: 'no_user' | 'bad_pin' | 'locked' }
       if (res.error === 'no_user') return `There’s no account called @${name}.`
-      if (res.error === 'locked') return 'Too many wrong PINs. Wait 5 minutes and try again.'
+      if (res.error === 'locked') return 'Too many wrong PINs. Wait a while and try again, or ask the app admin to unlock you.'
       if (!res.id) return 'That PIN doesn’t match. Try again.'
       setLoggedIn(res.id)
       return null
@@ -370,7 +370,8 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     async setAway(memberId, away) {
       if (!apartment) return
       setState((s) => ({ ...s, members: s.members.map((m) => (m.id === memberId ? { ...m, away } : m)) }))
-      await supabase.from('apartment_members').update({ away }).match({ apartment_id: apartment.id, user_id: memberId })
+      const { error } = await supabase.from('apartment_members').update({ away }).match({ apartment_id: apartment.id, user_id: memberId })
+      if (error) saveFailed(error)
     },
 
     async setRole(memberIds, role) {
@@ -378,7 +379,8 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       const ids = memberIds.filter((id) => id !== apartment.admin_id) // the creator stays admin
       if (!ids.length) return
       setState((s) => ({ ...s, members: s.members.map((m) => (ids.includes(m.id) ? { ...m, role } : m)) }))
-      await supabase.from('apartment_members').update({ role }).eq('apartment_id', apartment.id).in('user_id', ids)
+      const { error } = await supabase.from('apartment_members').update({ role }).eq('apartment_id', apartment.id).in('user_id', ids)
+      if (error) saveFailed(error)
     },
 
     async leaveApartment() {

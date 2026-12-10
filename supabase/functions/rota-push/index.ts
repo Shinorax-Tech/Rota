@@ -9,6 +9,7 @@
 // POST {"kind":"finished","flat","user","week"} someone ticked their last job of the week
 // POST {"kind":"chat","flat","id"}              a new message in the flat's group chat
 // It looks everything up itself, so callers can't choose who gets what text.
+// Calls from the app must carry a flatmate's session token (supabase-js adds it).
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -307,6 +308,21 @@ async function chat(flat: string, id: string) {
   })
 }
 
+// ── Who is calling ───────────────────────────────────────────────────────
+/** The Rota account behind the phone's session token, or null (signed out / not a phone) */
+async function caller(req: Request): Promise<string | null> {
+  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+  if (!token) return null
+  const { data } = await db.auth.getUser(token)
+  if (!data.user) return null
+  const { data: s } = await db.from('sessions').select('user_id').eq('auth_uid', data.user.id).maybeSingle()
+  return (s?.user_id as string | undefined) ?? null
+}
+async function isMember(flat: string, user: string) {
+  const { data } = await db.from('apartment_members').select('user_id').eq('apartment_id', flat).eq('user_id', user).maybeSingle()
+  return !!data
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -316,8 +332,22 @@ Deno.serve(async (req) => {
     if (body.kind === 'daily') {
       if (req.headers.get('x-rota-cron') !== s.cron_key) return new Response('forbidden', { status: 403, headers: cors })
       sent = await daily()
+    } else {
+      // Everything else comes from the app: only a signed-in flatmate can ask for it, and only
+      // for their own flat (or their own join request), so outsiders can't trigger notifications
+      const me = await caller(req)
+      if (!me) return new Response('forbidden', { status: 403, headers: cors })
+      if (body.kind === 'join_request' && typeof body.id === 'string') {
+        const { data: r } = await db.from('join_requests').select('user_id').eq('id', body.id).maybeSingle()
+        if (r?.user_id !== me) return new Response('forbidden', { status: 403, headers: cors })
+      } else if (typeof body.flat !== 'string') return new Response('bad request', { status: 400, headers: cors })
+      else if (!(await isMember(body.flat, me))) return new Response('forbidden', { status: 403, headers: cors })
+      // Only I can say that I finished my week
+      if (body.kind === 'finished' && body.user !== me) return new Response('forbidden', { status: 403, headers: cors })
+    }
+    if (body.kind === 'daily') {
+      /* sent above */
     } else if (body.kind === 'join_request' && typeof body.id === 'string') sent = await joinRequest(body.id)
-    else if (typeof body.flat !== 'string') return new Response('bad request', { status: 400, headers: cors })
     else if (body.kind === 'swap' && typeof body.id === 'string') sent = await swap(body.flat, body.id)
     else if (body.kind === 'reaction' && typeof body.id === 'string') sent = await reaction(body.flat, body.id)
     else if (body.kind === 'shopping' && typeof body.id === 'string') sent = await shopping(body.flat, body.id)

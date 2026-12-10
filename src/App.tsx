@@ -15,14 +15,22 @@ import { setErrorContext } from '@/lib/errors'
 
 // Each tab (and the sign-up screens) is its own download, fetched the first time it's
 // opened, so the app shell appears quickly
-const WeekScreen = lazy(() => import('@/screens/week').then((m) => ({ default: m.WeekScreen })))
-const CalendarScreen = lazy(() => import('@/screens/calendar').then((m) => ({ default: m.CalendarScreen })))
-const ChoresScreen = lazy(() => import('@/screens/chores').then((m) => ({ default: m.ChoresScreen })))
-const TogetherScreen = lazy(() => import('@/screens/together').then((m) => ({ default: m.TogetherScreen })))
-const HouseScreen = lazy(() => import('@/screens/house').then((m) => ({ default: m.HouseScreen })))
+const load = {
+  week: () => import('@/screens/week'),
+  calendar: () => import('@/screens/calendar'),
+  chores: () => import('@/screens/chores'),
+  together: () => import('@/screens/together'),
+  house: () => import('@/screens/house'),
+  chat: () => import('@/screens/chat'),
+}
+const WeekScreen = lazy(() => load.week().then((m) => ({ default: m.WeekScreen })))
+const CalendarScreen = lazy(() => load.calendar().then((m) => ({ default: m.CalendarScreen })))
+const ChoresScreen = lazy(() => load.chores().then((m) => ({ default: m.ChoresScreen })))
+const TogetherScreen = lazy(() => load.together().then((m) => ({ default: m.TogetherScreen })))
+const HouseScreen = lazy(() => load.house().then((m) => ({ default: m.HouseScreen })))
 const SignedOut = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.SignedOut })))
 const NoApartment = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.NoApartment })))
-const ChatScreen = lazy(() => import('@/screens/chat').then((m) => ({ default: m.ChatScreen })))
+const ChatScreen = lazy(() => load.chat().then((m) => ({ default: m.ChatScreen })))
 const WelcomeTour = lazy(() => import('@/components/app/welcome-tour').then((m) => ({ default: m.WelcomeTour })))
 const AdminScreen = lazy(() => import('@/screens/admin').then((m) => ({ default: m.AdminScreen })))
 
@@ -112,6 +120,14 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
   const chat = useChat()
   const { me } = useFlat()
   const tour = useWelcomeTour(me!.id)
+  // Once the app has settled, fetch the other tabs in the background. The service worker keeps
+  // them, so every tab still opens offline (not only the ones visited while online).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (navigator.onLine) for (const get of Object.values(load)) void get().catch(() => {})
+    }, 4000)
+    return () => clearTimeout(t)
+  }, [])
   const Screen = tabs[tab].screen
   const fallback = (
     <div className="grid min-h-[60svh] place-items-center" aria-label="Loading">
