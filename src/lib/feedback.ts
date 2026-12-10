@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * A little buzz and a soft "ding" when you tick something off. Both can be switched off in
- * House (saved per phone). Everything here fails silently: no vibration motor, no sound.
+ * A little buzz and a soft "ding" when you tick something off. Both can be switched off in the
+ * flat menu (saved per phone). Everything here fails silently: no vibration motor, no sound.
  *
  * Vibration: Android uses navigator.vibrate. iPhone Safari has no vibration API, but from
  * iOS 18 tapping a switch-style checkbox gives a system tick, so we tap a hidden one.
@@ -11,7 +11,7 @@ import { useSyncExternalStore } from 'react'
  */
 export type FeedbackPrefs = { haptics: boolean; sound: boolean }
 const KEY = 'rota:feedback'
-// Sound starts off; people switch it on in House if they want the ding
+// Sound starts off; people switch it on in the flat menu if they want the ding
 const DEFAULTS: FeedbackPrefs = { haptics: true, sound: false }
 const listeners = new Set<() => void>()
 

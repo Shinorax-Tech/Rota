@@ -33,7 +33,7 @@ const STARTERS: Array<{ label: string; draft: () => Draft }> = [
 const KIND_ORDER: Kind[] = ['wifi', 'contact', 'note']
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 
-/** House tab: Wi‑Fi, landlord and Hausmeister contacts, quiet hours and other notes. Everyone in the flat can edit. */
+/** Flat menu → Flat info: Wi‑Fi, landlord and Hausmeister contacts, quiet hours and other notes. Everyone in the flat can edit. */
 export function FlatInfoBoard() {
   const { state, me, put, remove } = useFlat()
   const [draft, setDraft] = useState<Draft | null>(null)

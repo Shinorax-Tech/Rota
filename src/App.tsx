@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { CalendarDays, Home, ListChecks, MessagesSquare, Repeat, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ListChecks, MessagesSquare, Repeat, Users, type LucideIcon } from 'lucide-react'
 import { BottomNavBar } from '@/components/ui/bottom-nav-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
 import { RemindersPopup } from '@/components/app/reminders'
@@ -11,6 +11,8 @@ import { Badge } from '@/components/ui/badge'
 import { ChatProvider, useChat } from '@/lib/chat'
 import { setTourShowing } from '@/lib/tour'
 import { ErrorBoundary } from '@/components/app/error-boundary'
+import { FlatMenu } from '@/components/app/flat-menu'
+import { openFlatMenu } from '@/lib/flat-menu'
 import { setErrorContext } from '@/lib/errors'
 
 // Each tab (and the sign-up screens) is its own download, fetched the first time it's
@@ -20,14 +22,12 @@ const load = {
   calendar: () => import('@/screens/calendar'),
   chores: () => import('@/screens/chores'),
   together: () => import('@/screens/together'),
-  house: () => import('@/screens/house'),
   chat: () => import('@/screens/chat'),
 }
 const WeekScreen = lazy(() => load.week().then((m) => ({ default: m.WeekScreen })))
 const CalendarScreen = lazy(() => load.calendar().then((m) => ({ default: m.CalendarScreen })))
 const ChoresScreen = lazy(() => load.chores().then((m) => ({ default: m.ChoresScreen })))
 const TogetherScreen = lazy(() => load.together().then((m) => ({ default: m.TogetherScreen })))
-const HouseScreen = lazy(() => load.house().then((m) => ({ default: m.HouseScreen })))
 const SignedOut = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.SignedOut })))
 const NoApartment = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.NoApartment })))
 const ChatScreen = lazy(() => load.chat().then((m) => ({ default: m.ChatScreen })))
@@ -39,14 +39,14 @@ const onAdminPage = () => location.pathname.replace(/\/+$/, '') === '/admin'
 
 type Tab = { label: string; icon: LucideIcon; accent: string; screen: React.ComponentType<{ goTo: (i: number) => void }> }
 
-// Active pill colours alternate the logo's amber and lavender
+// Active pill colours alternate the logo's amber and lavender. Everything about the flat
+// and your settings (the old House tab) sits behind the flat name at the top right.
 const tabs: Tab[] = [
   { label: 'Week', icon: ListChecks, accent: '#ffc94d', screen: WeekScreen },
   { label: 'Calendar', icon: CalendarDays, accent: '#b79cff', screen: CalendarScreen },
   { label: 'Chores', icon: Repeat, accent: '#ffc94d', screen: ChoresScreen },
   { label: 'Chat', icon: MessagesSquare, accent: '#b79cff', screen: ChatScreen },
   { label: 'Together', icon: Users, accent: '#ffc94d', screen: TogetherScreen },
-  { label: 'House', icon: Home, accent: '#b79cff', screen: HouseScreen },
 ]
 const CHAT = tabs.findIndex((t) => t.label === 'Chat')
 
@@ -69,7 +69,7 @@ const navItems = (unread: number) =>
 
 function Shell() {
   const { ready, user, apartment, me } = useFlat()
-  // A notification can open a tab directly, e.g. /?tab=house
+  // A notification can open a tab directly, e.g. /?tab=together
   const scroller = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState(() => {
     const params = new URLSearchParams(location.search)
@@ -77,6 +77,8 @@ function Shell() {
     const want = params.has('chat') ? 'chat' : params.get('tab')
     const i = tabs.findIndex((t) => t.label.toLowerCase() === want)
     if (want) history.replaceState(null, '', location.pathname)
+    // House is now the flat menu: join request notifications open it on the requests
+    if (want === 'house') openFlatMenu('requests')
     return Math.max(0, i)
   })
   // Errors say which flat and tab they happened in
@@ -98,7 +100,7 @@ function Shell() {
 
 const tourKey = (userId: string) => `rota:tour-seen:${userId}`
 
-/** The welcome tour opens once for each account on a phone, and again from House */
+/** The welcome tour opens once for each account on a phone, and again from the flat menu */
 function useWelcomeTour(userId: string) {
   const [open, setOpen] = useState(() => !localStorage.getItem(tourKey(userId)))
   useEffect(() => {
@@ -161,6 +163,7 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
           <WelcomeTour open onDone={tour.done} />
         </Suspense>
       )}
+      <FlatMenu />
       <RemindersPopup />
       <RotaToaster />
       <div className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4">

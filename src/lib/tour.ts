@@ -19,5 +19,5 @@ export const useTourShowing = () =>
     () => showing,
   )
 
-/** House's "Show the tour again" asks the app shell to open it */
+/** The flat menu's "Show the welcome tour" asks the app shell to open it */
 export const replayTour = () => window.dispatchEvent(new Event('rota:replay-tour'))

@@ -4,6 +4,7 @@ import { starterChores } from '../starter'
 import { errorToast } from '@/components/ui/toast1'
 import { notify } from '../push'
 import { weekKeyOf } from '../rotation'
+import { FLAT_PHOTOS } from '../photo'
 import { EXTRA_COLS, emptyState, type Apartment, type Chore, type FlatState, type ExtraCollection, type ItemCollection, type JoinRequest, type Member, type User } from '../types'
 
 const ME_KEY = 'flat-tasks:user'
@@ -59,6 +60,8 @@ type Ctx = {
   /** Admins can make other members admins too, or take it back */
   setRole(memberIds: string[], role: 'admin' | 'member'): Promise<void>
   leaveApartment(): Promise<void>
+  /** Admins: upload a new flat photo (an already cropped JPEG), or remove it with null. Returns an error message or null */
+  setFlatPhoto(photo: Blob | null): Promise<string | null>
 
   put<C extends ItemCollection>(col: C, item: FlatState[C][number]): Promise<void>
   remove(col: ItemCollection, id: string): Promise<void>
@@ -175,6 +178,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'apartment_members' }, reloadSoon)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'join_requests' }, reloadSoon)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users' }, reloadSoon)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'apartments' }, reloadSoon)
       .subscribe()
     const onVisible = () => document.visibilityState === 'visible' && reloadSoon()
     document.addEventListener('visibilitychange', onVisible)
@@ -387,6 +391,26 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (!apartment || !user) return
       await supabase.from('apartment_members').delete().match({ apartment_id: apartment.id, user_id: user.id })
       await load()
+    },
+
+    async setFlatPhoto(photo) {
+      if (!apartment) return null
+      const old = apartment.photo
+      let path: string | null = null
+      if (photo) {
+        path = `${apartment.id}/${crypto.randomUUID()}.jpg`
+        const up = await supabase.storage.from(FLAT_PHOTOS).upload(path, photo, { contentType: 'image/jpeg' })
+        if (up.error) return 'The photo could not be uploaded. Try again in a moment.'
+      }
+      const { error } = await supabase.from('apartments').update({ photo: path }).eq('id', apartment.id)
+      if (error) {
+        if (path) void supabase.storage.from(FLAT_PHOTOS).remove([path])
+        return 'The photo could not be saved. Try again in a moment.'
+      }
+      setApartment({ ...apartment, photo: path })
+      // The old photo isn't needed any more
+      if (old) void supabase.storage.from(FLAT_PHOTOS).remove([old])
+      return null
     },
 
     async put(col, item) {

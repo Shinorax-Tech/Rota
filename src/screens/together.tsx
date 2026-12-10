@@ -76,8 +76,8 @@ export function TogetherScreen() {
 
 // ── Feed: house score, streaks, activity with reactions ────────────────────
 
-const EMOJIS = ['👏', '🙌', '❤️', '🔥', '😂', '✨']
-const REACTION_OPTIONS: ReactionOption[] = EMOJIS.map((e, i) => ({ id: e, label: ['Clap', 'High five', 'Love', 'On fire', 'Haha', 'Sparkling'][i], icon: emojiIcon(e) }))
+const EMOJIS = ['👏', '🙌', '❤️', '🔥', '😂', '🎉']
+const REACTION_OPTIONS: ReactionOption[] = EMOJIS.map((e, i) => ({ id: e, label: ['Clap', 'High five', 'Love', 'On fire', 'Haha', 'Party'][i], icon: emojiIcon(e) }))
 
 function Feed() {
   const { state, me } = useFlat()

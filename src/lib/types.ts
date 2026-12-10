@@ -6,7 +6,7 @@ export type User = {
   color: string
 }
 
-export type Apartment = { id: string; name: string; admin_id: string }
+export type Apartment = { id: string; name: string; admin_id: string; /** Path in the flat-photos bucket (supabase/flat-photo.sql) */ photo?: string | null }
 
 export type JoinRequest = {
   id: string

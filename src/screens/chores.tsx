@@ -240,7 +240,7 @@ function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }
               )
             })}
           </ul>
-          <p className="text-xs text-muted-foreground">Untick someone to leave them out of this chore. People marked Away in House are skipped automatically.</p>
+          <p className="text-xs text-muted-foreground">Untick someone to leave them out of this chore. People marked Away in Who’s home are skipped automatically.</p>
         </div>
       </div>
       <DrawerFooter>

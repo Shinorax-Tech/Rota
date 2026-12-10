@@ -349,7 +349,7 @@ function JoinApartment({
       avatarHint="The admin will get your request"
       header={header}
       title="Join your flat"
-      description="Type the 6-character apartment ID your flatmate gave you. You’ll find it on their House tab."
+      description="Type the 6-character apartment ID your flatmate gave you. They’ll find it by tapping the flat’s name, then Invite flatmates."
       inputPlaceholder="Apartment ID, e.g. K7Q2MX"
       inputIcon="hash"
       defaultValue={defaultId}

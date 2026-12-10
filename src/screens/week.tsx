@@ -10,9 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { isDone, itemsForWeek, weekLabel } from '@/lib/rotation'
 import { useFlat } from '@/lib/store'
+import { openFlatMenu } from '@/lib/flat-menu'
 
-export function WeekScreen({ goTo }: { goTo?: (tab: number) => void }) {
-  const { state, me, isAdmin, requests } = useFlat()
+export function WeekScreen() {
+  const { state, me, isAdmin, requests, apartment } = useFlat()
   const [weekStart, setWeekStart] = useState(() => startOfISOWeek(new Date()))
   const items = useMemo(() => itemsForWeek(state, weekStart), [state, weekStart])
   const mine = items.filter((i) => i.assignee === me?.id)
@@ -39,9 +40,9 @@ export function WeekScreen({ goTo }: { goTo?: (tab: number) => void }) {
       <SwapInbox />
 
       {isAdmin && requests.length > 0 && (
-        <button onClick={() => goTo?.(4)} className="blob blob-pink flex items-center justify-between rounded-[1.75rem] px-5 py-4 text-left">
+        <button onClick={() => openFlatMenu('requests')} className="blob blob-pink flex items-center justify-between rounded-[1.75rem] px-5 py-4 text-left">
           <span>
-            <span className="block text-xs font-medium opacity-70">House</span>
+            <span className="block text-xs font-medium opacity-70">{apartment?.name ?? 'Your flat'}</span>
             <span className="font-semibold">
               {requests.length} join request{requests.length > 1 ? 's' : ''} waiting
             </span>
