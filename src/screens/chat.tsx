@@ -1,19 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
-import { format, isSameDay, isToday, isYesterday } from 'date-fns'
-import { ArrowUpIcon } from 'lucide-react'
-import {
-  Chat,
-  ChatInputArea,
-  ChatInputField,
-  ChatInputSubmit,
-  ChatMessageAvatar,
-  ChatMessageBubble,
-  ChatMessageRow,
-  ChatMessages,
-  ChatMessageTime,
-  ChatViewport,
-  type ChatSubmitEvent,
-} from '@/components/ui/chat'
+import { useMemo, useState } from 'react'
+import { ArrowUpIcon, CopyIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { Chat, ChatInputArea, ChatInputField, ChatInputSubmit, type ChatSubmitEvent } from '@/components/ui/chat'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,40 +11,92 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
+import { Button } from '@/components/ui/button'
 import { MessageLoading } from '@/components/ui/message-loading'
+import MessageList, { type ListMessage, type ListPerson, type ListReaction } from '@/components/ui/scroll-area6'
+import { errorToast, infoToast } from '@/components/ui/toast1'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { useChat, type ChatMessage } from '@/lib/chat'
 import { useFlat } from '@/lib/store'
-import type { Member } from '@/lib/types'
 
-const dayLabel = (d: Date) => (isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : format(d, 'EEEE, d MMMM'))
-/** A new bubble group starts after another person, a new day or a 5-minute gap */
-const sameGroup = (a?: ChatMessage, b?: ChatMessage) =>
-  !!a && !!b && a.author === b.author && isSameDay(new Date(a.created_at), new Date(b.created_at)) && Date.parse(b.created_at) - Date.parse(a.created_at) < 5 * 60 * 1000
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
+const FORMER: ListPerson = { name: 'Former flatmate', color: '#a3a3a3', avatarUrl: null }
 
-/** The flat's group chat, the Chat tab (21st Chat by joyco) */
+/** The flat's group chat, the Chat tab: 21st Scroll Area message list + joyco Chat input */
 export function ChatScreen() {
   const { state, user, apartment } = useFlat()
-  const { messages, loading, missing, send, remove } = useChat()
+  const { messages, loading, missing, reactions, send, remove, edit, toggleReaction } = useChat()
   const [input, setInput] = useState('')
+  const [acting, setActing] = useState<ChatMessage>()
+  const [editing, setEditing] = useState<ChatMessage>()
   const [deleting, setDeleting] = useState<ChatMessage>()
-  const press = useRef<number>(undefined)
 
   const people = useMemo(() => new Map(state.members.map((m) => [m.id, m])), [state.members])
-  const who = (id: string | null): Pick<Member, 'name' | 'color' | 'avatarUrl'> =>
-    (id && people.get(id)) || { name: 'Former flatmate', color: '#a3a3a3', avatarUrl: null }
+  const person = (id: string | null): ListPerson => (id && people.get(id)) || FORMER
+
+  const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
+  const list: ListMessage[] = useMemo(
+    () => messages.map((m) => ({ id: m.id, authorId: m.author, body: m.body, createdAt: m.created_at, edited: !!m.edited_at, pending: m.pending })),
+    [messages],
+  )
+
+  // Reactions grouped per message and emoji, in the order they were first used
+  const grouped = useMemo(() => {
+    const out = new Map<string, ListReaction[]>()
+    for (const r of reactions) {
+      const rows = out.get(r.message_id) ?? []
+      let row = rows.find((x) => x.emoji === r.emoji)
+      if (!row) rows.push((row = { emoji: r.emoji, count: 0, mine: false, names: [] }))
+      row.count++
+      row.mine ||= r.user_id === user?.id
+      row.names.push(r.user_id === user?.id ? 'You' : person(r.user_id).name)
+      out.set(r.message_id, rows)
+    }
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reactions, people, user?.id])
+
+  const focusInput = () =>
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')
+      el?.focus()
+      el?.setSelectionRange(el.value.length, el.value.length)
+    })
+
+  const stopEditing = () => {
+    setEditing(undefined)
+    setInput('')
+  }
 
   const onSubmit = (e: ChatSubmitEvent) => {
+    if (editing) {
+      const m = editing
+      stopEditing()
+      void edit(m.id, e.message)
+      return
+    }
     setInput('')
     void send(e.message)
   }
 
-  // Press and hold (or right-click) your own message to delete it
-  const holdStart = (m: ChatMessage) => {
-    window.clearTimeout(press.current)
-    press.current = window.setTimeout(() => setDeleting(m), 550)
+  const copy = async (m: ChatMessage) => {
+    setActing(undefined)
+    try {
+      await navigator.clipboard.writeText(m.body)
+      infoToast('Message copied')
+    } catch {
+      errorToast('Couldn’t copy that message')
+    }
   }
-  const holdEnd = () => window.clearTimeout(press.current)
+
+  const react = (m: ChatMessage, emoji: string) => {
+    setActing(undefined)
+    void toggleReaction(m.id, emoji)
+  }
+
+  const mine = acting?.author === user?.id
+  const myEmojis = new Set((acting && grouped.get(acting.id)?.filter((r) => r.mine).map((r) => r.emoji)) || [])
 
   return (
     <div className="flex h-full flex-col bg-muted/30">
@@ -75,9 +114,15 @@ export function ChatScreen() {
 
       <Chat onSubmit={onSubmit}>
         <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3 px-4 pb-3">
-          <ChatViewport className="min-h-0 flex-1 rounded-3xl">
-            <ChatMessages className="w-full py-2">
-              {loading ? (
+          <MessageList
+            messages={list}
+            meId={user?.id}
+            person={person}
+            reactionsFor={(id) => grouped.get(id) ?? []}
+            onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
+            onOpenActions={(m) => setActing(byId.get(m.id))}
+            placeholder={
+              loading ? (
                 <div className="grid min-h-[50svh] place-items-center" aria-label="Loading">
                   <MessageLoading />
                 </div>
@@ -93,83 +138,101 @@ export function ChatScreen() {
                     <p className="mt-1 text-sm text-muted-foreground">Everyone in {apartment?.name ?? 'the flat'} sees what you write here.</p>
                   </div>
                 </div>
-              ) : (
-                messages.map((m, i) => {
-                  const prev = messages[i - 1]
-                  const next = messages[i + 1]
-                  const at = new Date(m.created_at)
-                  const newDay = !prev || !isSameDay(new Date(prev.created_at), at)
-                  const first = !sameGroup(prev, m)
-                  const last = !sameGroup(m, next)
-                  const mine = m.author === user?.id
-                  const author = who(m.author)
-                  return (
-                    <div key={m.id}>
-                      {newDay && <p className="my-4 text-center text-xs font-medium text-muted-foreground">{dayLabel(at)}</p>}
-                      {!mine && first && <p className="mt-3 -mb-0.5 pl-10 text-xs font-medium text-muted-foreground">{author.name}</p>}
-                      <ChatMessageRow variant={mine ? 'self' : 'peer'} className={last ? 'mt-1 mb-3' : 'my-1'}>
-                        {mine ? null : last ? (
-                          <ChatMessageAvatar
-                            src={author.avatarUrl ?? undefined}
-                            alt={author.name}
-                            fallback={
-                              <span className="grid size-full place-items-center rounded-full font-semibold text-white" style={{ background: author.color }}>
-                                {author.name.slice(0, 1).toUpperCase()}
-                              </span>
-                            }
-                          />
-                        ) : (
-                          <span className="size-8 [grid-area:avatar] mr-2" />
-                        )}
-                        <ChatMessageBubble
-                          className={`max-w-[78vw] text-[0.95rem] sm:max-w-96 ${m.pending ? 'opacity-60' : ''} ${mine ? 'select-none' : ''}`}
-                          onPointerDown={mine && !m.pending ? () => holdStart(m) : undefined}
-                          onPointerUp={holdEnd}
-                          onPointerLeave={holdEnd}
-                          onPointerCancel={holdEnd}
-                          onContextMenu={
-                            mine && !m.pending
-                              ? (e) => {
-                                  e.preventDefault()
-                                  holdEnd()
-                                  setDeleting(m)
-                                }
-                              : undefined
-                          }
-                        >
-                          {m.body}
-                        </ChatMessageBubble>
-                        {last && (
-                          <ChatMessageTime dateTime={at} className="mt-1">
-                            {m.pending ? 'Sending…' : format(at, 'HH:mm')}
-                          </ChatMessageTime>
-                        )}
-                      </ChatMessageRow>
-                    </div>
-                  )
-                })
-              )}
-            </ChatMessages>
-          </ChatViewport>
+              ) : undefined
+            }
+          />
 
-          <ChatInputArea className="bg-background">
-            <ChatInputField
-              multiline
-              placeholder={missing ? 'Chat isn’t on yet' : 'Message the flat'}
-              aria-label="Message"
-              maxLength={2000}
-              enterKeyHint="send"
-              disabled={missing}
-              value={input}
-              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInput(e.target.value)}
-            />
-            <ChatInputSubmit disabled={!input.trim() || missing}>
-              <ArrowUpIcon className="size-[1.2em]" />
-              <span className="sr-only">Send</span>
-            </ChatInputSubmit>
-          </ChatInputArea>
+          <div>
+            {editing && (
+              <div className="mb-2 flex items-center gap-2 rounded-2xl border bg-background px-3 py-2 text-sm">
+                <PencilIcon className="size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p className="text-xs font-medium">Editing message</p>
+                  <p className="truncate text-xs text-muted-foreground">{editing.body}</p>
+                </div>
+                <button type="button" onClick={stopEditing} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Cancel editing">
+                  <XIcon className="size-4" />
+                </button>
+              </div>
+            )}
+            <ChatInputArea className="bg-background">
+              <ChatInputField
+                multiline
+                placeholder={missing ? 'Chat isn’t on yet' : 'Message the flat'}
+                aria-label="Message"
+                maxLength={2000}
+                enterKeyHint="send"
+                disabled={missing}
+                value={input}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInput(e.target.value)}
+              />
+              <ChatInputSubmit disabled={!input.trim() || missing || (!!editing && input.trim() === editing.body)}>
+                <ArrowUpIcon className="size-[1.2em]" />
+                <span className="sr-only">{editing ? 'Save edit' : 'Send'}</span>
+              </ChatInputSubmit>
+            </ChatInputArea>
+          </div>
         </div>
       </Chat>
+
+      <Drawer open={!!acting} onOpenChange={(o) => !o && setActing(undefined)}>
+        <DrawerContent>
+          <div className="mx-auto w-full max-w-md pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <DrawerHeader>
+              <DrawerTitle>{mine ? 'Your message' : `${acting ? person(acting.author).name : ''}’s message`}</DrawerTitle>
+              <DrawerDescription className="line-clamp-2">“{acting?.body}”</DrawerDescription>
+            </DrawerHeader>
+            <div className="flex justify-between gap-1 px-4 pb-3" role="group" aria-label="React">
+              {QUICK_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  aria-pressed={myEmojis.has(emoji)}
+                  aria-label={`React with ${emoji}`}
+                  onClick={() => acting && react(acting, emoji)}
+                  className={`grid size-12 place-items-center rounded-full border text-2xl transition-colors ${myEmojis.has(emoji) ? 'border-[#b79cff] bg-[#efe9ff]' : 'bg-background hover:bg-muted'}`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2 px-4">
+              <Button variant="outline" size="lg" className="justify-start gap-3" onClick={() => acting && void copy(acting)}>
+                <CopyIcon className="size-4" /> Copy
+              </Button>
+              {mine && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="justify-start gap-3"
+                    onClick={() => {
+                      if (!acting) return
+                      setEditing(acting)
+                      setInput(acting.body)
+                      setActing(undefined)
+                      focusInput()
+                    }}
+                  >
+                    <PencilIcon className="size-4" /> Edit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="justify-start gap-3 text-destructive hover:text-destructive"
+                    onClick={() => {
+                      setDeleting(acting)
+                      setActing(undefined)
+                    }}
+                  >
+                    <Trash2Icon className="size-4" /> Delete
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </DrawerContent>
+      </Drawer>
 
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(undefined)}>
         <AlertDialogContent>
@@ -181,7 +244,10 @@ export function ChatScreen() {
             <AlertDialogCancel>Keep it</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (deleting) void remove(deleting.id)
+                if (deleting) {
+                  if (editing?.id === deleting.id) stopEditing()
+                  void remove(deleting.id)
+                }
                 setDeleting(undefined)
               }}
             >

@@ -40,11 +40,16 @@ another admin: `insert into platform_admins (user_id) select id from users where
 Each flat has one group chat, the **Chat** tab in the bottom bar (its icon shows how many messages
 came in since you last looked). Messages arrive live, and everyone else gets a
 push notification (switch it off under **Flat chat** in the House tab's notification settings). Press and
-hold one of your own messages to delete it.
+hold (or right-click) any message to react with an emoji or copy it; on your own messages you can also
+edit or delete. Edits show an "edited" mark, and edits and reactions update live for everyone.
 
 Run [`supabase/chat.sql`](supabase/chat.sql) once in the SQL Editor (after `lockdown.sql`) and redeploy the
 `rota-push` function. The table's rules only let members of a flat read its messages, and you can only
 post as yourself.
+
+For reactions and edits, also run [`supabase/chat-actions.sql`](supabase/chat-actions.sql) once. Only a
+message's author can edit or delete it, and only flatmates can react (each person removes only their own
+reactions). Until it's run, the chat still works but reactions and edits show a "not switched on" notice.
 
 ## Flat info board
 
@@ -66,7 +71,7 @@ so the database accepts these entries.
 
 Every UI component comes from [21st.dev](https://21st.dev):
 Bottom Nav Bar, Onboarding Welcome Screen, Onboarding Form,
-Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, and the shadcn/ui button, input, label, card, checkbox, switch,
+Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, Scroll Area 6 chat messages (with the shadcn Scroll Area), and the shadcn/ui button, input, label, card, checkbox, switch,
 badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
 ## Brand

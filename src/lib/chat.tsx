@@ -11,9 +11,16 @@ export type ChatMessage = {
   author: string | null
   body: string
   created_at: string
+  /** Set by the server when the text was changed (chat-actions.sql) */
+  edited_at?: string | null
   /** Shown while it's being sent */
   pending?: boolean
 }
+
+/** One person's emoji on one message (table flat_message_reactions, see supabase/chat-actions.sql) */
+export type ChatReaction = { message_id: string; flat: string; user_id: string; emoji: string }
+
+const reactionKey = (r: Pick<ChatReaction, 'message_id' | 'user_id' | 'emoji'>) => `${r.message_id}|${r.user_id}|${r.emoji}`
 
 /** How many past messages a phone loads */
 const HISTORY = 300
@@ -29,8 +36,16 @@ type ChatCtx = {
   unread: number
   /** The Chat tab is on screen */
   open: boolean
+  /** All reactions on the loaded messages */
+  reactions: ChatReaction[]
+  /** Editing and reactions need chat-actions.sql; false until it has been run */
+  actionsReady: boolean
   send(body: string): Promise<boolean>
   remove(id: string): Promise<void>
+  /** Change the text of one of my messages */
+  edit(id: string, body: string): Promise<boolean>
+  /** Add my emoji to a message, or take it off again */
+  toggleReaction(messageId: string, emoji: string): Promise<void>
 }
 
 const Ctx = createContext<ChatCtx | null>(null)
@@ -44,6 +59,8 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
   const [loading, setLoading] = useState(true)
   const [missing, setMissing] = useState(false)
   const [readAt, setReadAt] = useState('')
+  const [reactions, setReactions] = useState<ChatReaction[]>([])
+  const [actionsReady, setActionsReady] = useState(false)
 
   useEffect(() => {
     if (flat) setReadAt(localStorage.getItem(readKey(flat)) ?? '')
@@ -53,7 +70,8 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
     if (!flat) return
     const { data, error } = await supabase
       .from('flat_messages')
-      .select('id, flat, author, body, created_at')
+      // '*' so the list still loads before chat-actions.sql adds edited_at
+      .select('*')
       .eq('flat', flat)
       .order('created_at', { ascending: false })
       .limit(HISTORY)
@@ -65,6 +83,9 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
       setMissing(false)
       // Keep messages still being sent
       setMessages((prev) => [...(data as ChatMessage[]).reverse(), ...prev.filter((m) => m.pending)])
+      const r = await supabase.from('flat_message_reactions').select('message_id, flat, user_id, emoji').eq('flat', flat)
+      setActionsReady(!r.error)
+      setReactions(r.error ? [] : (r.data as ChatReaction[]))
     }
     setLoading(false)
   }, [flat])
@@ -80,9 +101,25 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
         const m = p.new as ChatMessage
         setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev.map((x) => (x.id === m.id ? m : x)) : [...prev, m].sort(sortByTime)))
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'flat_messages', filter: `flat=eq.${flat}` }, (p) => {
+        const m = p.new as ChatMessage
+        setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, ...m } : x)))
+      })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'flat_messages' }, (p) => {
         const id = (p.old as { id?: string }).id
-        if (id) setMessages((prev) => prev.filter((x) => x.id !== id))
+        if (id) {
+          setMessages((prev) => prev.filter((x) => x.id !== id))
+          setReactions((prev) => prev.filter((r) => r.message_id !== id))
+        }
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'flat_message_reactions', filter: `flat=eq.${flat}` }, (p) => {
+        const r = p.new as ChatReaction
+        setReactions((prev) => (prev.some((x) => reactionKey(x) === reactionKey(r)) ? prev : [...prev, r]))
+      })
+      // A removed reaction only carries its key (message, person, emoji), which is all we need
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'flat_message_reactions' }, (p) => {
+        const r = p.old as Partial<ChatReaction>
+        if (r.message_id && r.user_id && r.emoji) setReactions((prev) => prev.filter((x) => reactionKey(x) !== reactionKey(r as ChatReaction)))
       })
       .subscribe()
     // Catch up on anything missed while the phone was asleep
@@ -119,7 +156,7 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
       const id = crypto.randomUUID()
       const temp: ChatMessage = { id, flat, author: user.id, body, created_at: new Date().toISOString(), pending: true }
       setMessages((prev) => [...prev, temp])
-      const { data, error } = await supabase.from('flat_messages').insert({ id, flat, author: user.id, body }).select('id, flat, author, body, created_at').single()
+      const { data, error } = await supabase.from('flat_messages').insert({ id, flat, author: user.id, body }).select('*').single()
       if (error) {
         console.error('Chat send failed', error)
         setMessages((prev) => prev.filter((m) => m.id !== id))
@@ -146,7 +183,44 @@ export function ChatProvider({ open, children }: { open: boolean; children: Reac
     }
   }, [])
 
-  const value: ChatCtx = { messages, loading, missing, unread, open, send, remove }
+  const edit = useCallback(
+    async (id: string, raw: string) => {
+      const body = raw.trim().slice(0, 2000)
+      const before = messages.find((m) => m.id === id)
+      if (!before || !body || body === before.body) return !!before
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, body, edited_at: new Date().toISOString() } : m)))
+      const { data, error } = await supabase.from('flat_messages').update({ body }).eq('id', id).select('*').maybeSingle()
+      if (error || !data) {
+        console.error('Chat edit failed', error)
+        setMessages((prev) => prev.map((m) => (m.id === id ? before : m)))
+        errorToast('Couldn’t save your edit', actionsReady ? 'Try again in a moment.' : 'Editing isn’t switched on yet.')
+        return false
+      }
+      setMessages((prev) => prev.map((m) => (m.id === id ? (data as ChatMessage) : m)))
+      return true
+    },
+    [messages, actionsReady],
+  )
+
+  const toggleReaction = useCallback(
+    async (messageId: string, emoji: string) => {
+      if (!flat || !user) return
+      const mine: ChatReaction = { message_id: messageId, flat, user_id: user.id, emoji }
+      const had = reactions.some((r) => reactionKey(r) === reactionKey(mine))
+      setReactions((prev) => (had ? prev.filter((r) => reactionKey(r) !== reactionKey(mine)) : [...prev, mine]))
+      const { error } = had
+        ? await supabase.from('flat_message_reactions').delete().match({ message_id: messageId, user_id: user.id, emoji })
+        : await supabase.from('flat_message_reactions').insert(mine)
+      if (error) {
+        console.error('Chat reaction failed', error)
+        setReactions((prev) => (had ? [...prev, mine] : prev.filter((r) => reactionKey(r) !== reactionKey(mine))))
+        errorToast('Couldn’t save that reaction', actionsReady ? 'Try again in a moment.' : 'Reactions aren’t switched on yet.')
+      }
+    },
+    [flat, user, reactions, actionsReady],
+  )
+
+  const value: ChatCtx = { messages, loading, missing, unread, open, reactions, actionsReady, send, remove, edit, toggleReaction }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
