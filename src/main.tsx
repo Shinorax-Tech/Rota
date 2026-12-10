@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { reportRenderError, startErrorReports } from './lib/errors'
+import { followSystemTheme } from './lib/theme'
+
+followSystemTheme()
 
 // Crashes, failed promises and failed database calls on people's phones show up in the admin portal's Errors tab
 startErrorReports()

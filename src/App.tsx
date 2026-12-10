@@ -49,7 +49,7 @@ const navItems = (unread: number) =>
     badge:
       i === CHAT && unread > 0 ? (
         <>
-          <Badge className="absolute -top-2 -right-2.5 h-[18px] min-w-[18px] justify-center px-1 text-[0.6rem] leading-none ring-2 ring-white">
+          <Badge className="absolute -top-2 -right-2.5 h-[18px] min-w-[18px] justify-center px-1 text-[0.6rem] leading-none ring-2 ring-white dark:ring-card">
             {unread > 99 ? '99+' : unread}
           </Badge>
           <span className="sr-only">, {unread} new</span>

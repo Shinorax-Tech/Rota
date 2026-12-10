@@ -113,3 +113,9 @@ Rota is a Progressive Web App. Once it's hosted on an https address:
 `public/manifest.webmanifest` holds the name, icons and colours; `public/sw.js` caches the app shell so it
 opens without a connection (Supabase data is always fetched live). The service worker only runs in
 production builds (`npm run build`, then `npm run preview` to try it locally).
+
+## Dark mode
+
+Rota follows the phone's light or dark setting, and House → **Appearance** can pin it to Light or Dark
+(saved per phone). `public/theme.js` sets the theme before the first paint, so there's no white flash,
+and also colours the phone's status bar to match. The dark palette lives under `.dark` in `src/index.css`.

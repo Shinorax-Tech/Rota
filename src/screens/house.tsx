@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Download, LogOut, Share2, ShieldCheck, X } from 'lucide-react'
+import { Check, Copy, Download, LogOut, Moon, Share2, ShieldCheck, Smartphone, Sun, X } from 'lucide-react'
 import { AvatarUpload } from '@/components/avatar-upload'
 import { FlatInfoBoard } from '@/components/app/flat-info'
 import { useInstall } from '@/components/app/install-prompt'
@@ -15,6 +15,8 @@ import { OtpInput } from '@/components/ui/otp-input'
 import { DestructiveButton } from '@/components/ui/destructive-button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { useTheme } from '@/lib/theme'
 import { useFlat } from '@/lib/store'
 import { avatarAdapter, supabase } from '@/lib/supabase'
 
@@ -43,6 +45,7 @@ export function HouseScreen() {
   const [copied, setCopied] = useState<'id' | 'link' | null>(null)
   const [answering, setAnswering] = useState<string | null>(null)
   const install = useInstall()
+  const [theme, setTheme] = useTheme()
   const platformAdmin = usePlatformAdmin(user?.id)
   if (!apartment || !user) return <></>
 
@@ -177,6 +180,26 @@ export function HouseScreen() {
       </Card>
 
       <NotificationSettings />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Appearance</CardTitle>
+          <CardDescription>Dark mode is easier on the eyes late at night. Phone follows your phone’s own setting.</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <SegmentedControl
+            aria-label="Appearance"
+            stretch
+            value={theme}
+            onValueChange={setTheme}
+            options={[
+              { value: 'system', label: <span className="inline-flex items-center gap-1.5"><Smartphone className="size-4" aria-hidden /> Phone</span> },
+              { value: 'light', label: <span className="inline-flex items-center gap-1.5"><Sun className="size-4" aria-hidden /> Light</span> },
+              { value: 'dark', label: <span className="inline-flex items-center gap-1.5"><Moon className="size-4" aria-hidden /> Dark</span> },
+            ]}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

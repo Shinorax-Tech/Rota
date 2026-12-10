@@ -268,7 +268,7 @@ function WifiTile({ item, onEdit }: { item: InfoItem; onEdit: () => void }) {
             <span className={`min-w-0 flex-1 font-mono ${shown ? 'text-base break-all' : 'truncate text-lg tracking-widest'}`}>{shown ? item.secret : '••••••••••'}</span>
             {shown ? <EyeOff className="size-4 shrink-0 opacity-60" /> : <Eye className="size-4 shrink-0 opacity-60" />}
           </button>
-          <CopyButton value={item.secret} ariaLabel="Copy Wi‑Fi password" className="border-transparent bg-white" />
+          <CopyButton value={item.secret} ariaLabel="Copy Wi‑Fi password" className="border-transparent bg-white dark:bg-card" />
         </div>
       ) : (
         <p className="mt-3 text-sm opacity-70">No password saved. It may be an open network.</p>
@@ -282,7 +282,7 @@ function WifiTile({ item, onEdit }: { item: InfoItem; onEdit: () => void }) {
               <DrawerDescription>Guests point their phone camera at this code and tap to join. No typing the password.</DrawerDescription>
             </DrawerHeader>
             <div className="flex justify-center px-4 pb-2">
-              <div className="rounded-[1.75rem] border bg-white p-4 shadow-sm">
+              <div className="rounded-[1.75rem] border bg-white p-4 shadow-sm dark:bg-card">
                 <QRCode value={wifiQrValue(item.title, item.secret)} size={260} variant="rounded" margin={2} aria-label={`QR code to join the Wi‑Fi ${item.title}`} />
               </div>
             </div>
