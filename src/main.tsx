@@ -2,12 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { startErrorReports } from './lib/errors'
+import { reportRenderError, startErrorReports } from './lib/errors'
 
-// Crashes on people's phones show up in the admin portal's Errors list
+// Crashes, failed promises and failed database calls on people's phones show up in the admin portal's Errors tab
 startErrorReports()
 
-createRoot(document.getElementById('root')!).render(
+// A screen that fails to draw is reported whether an error boundary caught it or not
+createRoot(document.getElementById('root')!, { onCaughtError: reportRenderError, onUncaughtError: reportRenderError }).render(
   <StrictMode>
     <App />
   </StrictMode>,

@@ -29,6 +29,35 @@ export type AdminActivity = { flat: string; col: string; id: string; updated_at:
 export type AdminDay = { day: string; signups: number; flats: number; changes: number }
 export type AdminError = { id: number; at: string; user_id: string | null; message: string; source: string | null; url: string | null; ua: string | null }
 
+export type ErrorEvent = {
+  id: number
+  at: string
+  user_id: string | null
+  flat: string | null
+  page: string | null
+  device: string | null
+  release: string | null
+  source: string | null
+}
+/** Errors with the same message, grouped (supabase/error-tracking.sql) */
+export type ErrorGroup = {
+  fingerprint: string
+  kind: 'crash' | 'promise' | 'render' | 'network'
+  message: string
+  count: number
+  count_24h: number
+  users: number
+  user_ids: string[]
+  flats: string[]
+  first_seen: string
+  last_seen: string
+  resolved_at: string | null
+  resolved_by: string | null
+  open: boolean
+  came_back: boolean
+  events: ErrorEvent[]
+}
+
 export type AdminData = {
   users: AdminUser[]
   flats: AdminFlat[]
@@ -38,13 +67,15 @@ export type AdminData = {
   activity: AdminActivity[]
   daily: AdminDay[]
   errors: AdminError[]
+  /** null until error-tracking.sql has been run */
+  errorGroups: ErrorGroup[] | null
 }
 
 export type LoadResult = { ok: true; data: AdminData } | { ok: false; reason: 'forbidden' | 'not-installed' | 'error'; message: string }
 
 export async function loadAdmin(): Promise<LoadResult> {
-  const { data, error } = await supabase.rpc('admin_overview')
-  if (!error) return { ok: true, data: data as AdminData }
+  const [{ data, error }, groups] = await Promise.all([supabase.rpc('admin_overview'), supabase.rpc('admin_errors')])
+  if (!error) return { ok: true, data: { ...(data as AdminData), errorGroups: groups.error ? null : ((groups.data as ErrorGroup[]) ?? []) } }
   if (error.code === '42501') return { ok: false, reason: 'forbidden', message: error.message }
   if (error.code === 'PGRST202' || /could not find the function/i.test(error.message))
     return { ok: false, reason: 'not-installed', message: error.message }
@@ -77,6 +108,8 @@ export const adminActions = {
   deleteUser: (user: string) => run('admin_delete_user', { p_user: user }),
   deletePush: (endpoint: string) => run('admin_delete_push', { p_endpoint: endpoint }),
   clearErrors: () => run('admin_clear_errors', {}),
+  resolveError: (fingerprint: string, resolved: boolean) => run('admin_resolve_error', { p_fingerprint: fingerprint, p_resolved: resolved }),
+  deleteError: (fingerprint: string) => run('admin_delete_error', { p_fingerprint: fingerprint }),
 }
 
 /** Daily counts → the three KPI metrics, each with its change against the period before */

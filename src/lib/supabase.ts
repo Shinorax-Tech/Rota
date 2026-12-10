@@ -1,7 +1,48 @@
 import type { UploadAdapter } from '@uploadcn/core'
 import { createClient } from '@supabase/supabase-js'
 
-export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
+export type SupabaseFailure = { message: string; details: string }
+let failureListener: ((f: SupabaseFailure) => void) | null = null
+/** Error tracking (lib/errors.ts) listens here for database calls that fail */
+export const onSupabaseFailure = (fn: (f: SupabaseFailure) => void) => (failureListener = fn)
+
+// Postgres / PostgREST codes that mean "the app asked for something wrong", not "you may not" or
+// "that's a normal no": a missing column or table, bad input, a broken rule
+const BUG_CODES = /^(42703|42P01|42883|42804|42601|22P02|22001|23502|23503|23514|PGRST1\d\d|PGRST204)$/
+
+/** fetch for Supabase that tells error tracking about server errors, bugs and dropped connections */
+async function trackedFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+  const what = url.pathname.replace(/^\/(rest|storage|functions|auth)\/v1\//, '$1 ').replace(/^rest rpc\//, 'rpc ')
+  const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+  const quiet = /report_error/.test(url.pathname) // never report a failed report
+  try {
+    const res = await fetch(input, init)
+    if (!res.ok && !quiet && failureListener) {
+      let body: { code?: string; message?: string; hint?: string; details?: string } = {}
+      try {
+        body = await res.clone().json()
+      } catch {
+        /* not JSON */
+      }
+      if (res.status >= 500 || (body.code && BUG_CODES.test(body.code)))
+        failureListener({
+          message: `${what} failed (${res.status}${body.code ? ` ${body.code}` : ''}): ${body.message ?? res.statusText}`,
+          details: [`${method} ${url.pathname}`, body.details, body.hint].filter(Boolean).join('\n'),
+        })
+    }
+    return res
+  } catch (e) {
+    // A dropped connection while online (offline is normal on a phone)
+    if (!quiet && failureListener && navigator.onLine && !(e instanceof DOMException && e.name === 'AbortError'))
+      failureListener({ message: `${what} could not be reached: ${e instanceof Error ? e.message : String(e)}`, details: `${method} ${url.pathname}` })
+    throw e
+  }
+}
+
+export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
+  global: { fetch: trackedFetch },
+})
 
 /**
  * Every phone gets its own Supabase session (an anonymous sign-in, no email).

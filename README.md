@@ -35,6 +35,21 @@ the server and first check that the signed-in account is in the locked `platform
 page itself grants nothing and no table rules were loosened. Run that file once in the SQL Editor. To add
 another admin: `insert into platform_admins (user_id) select id from users where username = '…';`
 
+## Error tracking
+
+The app reports what breaks on people's phones to the admin portal's **Errors** tab: crashes, failed
+promises, screens that fail to draw (those show a "Something went wrong" page with Try again instead of a
+blank app) and database calls that fail with a server error or a bug-type error. Each report has who, which
+flat, a short device name (like "iPhone · iOS 18.2 · Safari · installed"), the tab and the app version.
+Reports with the same message are grouped with counts; mark a group resolved and it moves back to Open
+(as "came back") if it happens again.
+
+Run [`supabase/error-tracking.sql`](supabase/error-tracking.sql) once in the SQL Editor (after `admin.sql`).
+The tables stay locked: phones can only add reports through `report_error()` (signed-in sessions only, 10 a
+minute per phone, sizes capped, the same error once a minute) and only portal admins can read or resolve
+them. Emails, tokens, keys and PINs are scrubbed on the phone and again on the server, query strings are
+dropped, and the full browser string isn't kept. Nothing goes to a third-party service.
+
 ## Flat chat
 
 Each flat has one group chat, the **Chat** tab in the bottom bar (its icon shows how many messages
