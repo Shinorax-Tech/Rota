@@ -176,14 +176,14 @@ export function HabitChecklist({
   return (
     <div
       className={cn(
-        "relative w-full rounded-[1.75rem] border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.12)]",
+        "relative w-full rounded-[1.75rem] border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.12)] dark:border-white/10 dark:bg-card",
         className,
       )}
     >
       <div className="flex items-end justify-between">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">{dateLabel}</p>
-          <h3 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-900">{title}</h3>
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">{dateLabel}</p>
+          <h3 className="mt-0.5 text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">{title}</h3>
         </div>
         <div className="relative">
           <motion.div
@@ -193,7 +193,7 @@ export function HabitChecklist({
             transition={{ type: "spring", stiffness: 500, damping: 15 }}
             className={cn(
               "flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-              allDone ? "bg-[#1c1626] text-white" : "bg-[#fff3c4] text-[#8a5300]",
+              allDone ? "bg-[#1c1626] text-white dark:bg-[#c4b5fd] dark:text-[#150f1f]" : "bg-[#fff3c4] text-[#8a5300]",
             )}
           >
             {badge}
@@ -215,7 +215,7 @@ export function HabitChecklist({
           maxLength={60}
           placeholder={placeholder}
           enterKeyHint="done"
-          className="h-11 min-w-0 flex-1 rounded-full border border-zinc-200 bg-zinc-50 px-4 text-base outline-none focus:border-[#b79cff] focus:ring-2 focus:ring-[#b79cff]/30"
+          className="h-11 min-w-0 flex-1 rounded-full border border-zinc-200 bg-zinc-50 px-4 text-base outline-none focus:border-[#b79cff] focus:ring-2 focus:ring-[#b79cff]/30 dark:border-white/10 dark:bg-white/5"
         />
         <motion.button
           type="submit"
@@ -237,7 +237,7 @@ export function HabitChecklist({
               layout
               whileTap={{ scale: 0.92 }}
               onClick={() => add(c)}
-              className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors active:bg-zinc-100"
+              className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors active:bg-zinc-100 dark:border-white/10 dark:bg-card dark:text-zinc-300 dark:active:bg-white/10"
             >
               + {c}
             </motion.button>
@@ -246,10 +246,10 @@ export function HabitChecklist({
       )}
 
       {habits.length > 0 && (
-        <div className="mt-4 rounded-2xl bg-zinc-50 p-3">
+        <div className="mt-4 rounded-2xl bg-zinc-50 p-3 dark:bg-white/5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-zinc-500">
-              <span className="font-semibold tabular-nums text-zinc-900">{doneCount}</span> of {habits.length} in the basket
+            <span className="text-zinc-500 dark:text-zinc-400">
+              <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{doneCount}</span> of {habits.length} in the basket
             </span>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
@@ -258,13 +258,13 @@ export function HabitChecklist({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.15 }}
-                className={cn(allDone ? "font-medium text-emerald-600" : "text-zinc-400")}
+                className={cn(allDone ? "font-medium text-emerald-600" : "text-zinc-400 dark:text-zinc-500")}
               >
                 {allDone ? "All got" : `${habits.length - doneCount} to get`}
               </motion.span>
             </AnimatePresence>
           </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200/80">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200/80 dark:bg-white/10">
             <motion.span
               className="block h-full rounded-full bg-gradient-to-r from-[#b79cff] to-[#ffc94d]"
               initial={false}
@@ -275,7 +275,7 @@ export function HabitChecklist({
         </div>
       )}
 
-      {habits.length === 0 && <p className="mt-4 text-sm text-zinc-400">{emptyText}</p>}
+      {habits.length === 0 && <p className="mt-4 text-sm text-zinc-400 dark:text-zinc-500">{emptyText}</p>}
 
       <LayoutGroup>
         <ul className="mt-3 space-y-1">
@@ -287,7 +287,7 @@ export function HabitChecklist({
                 key={h.id}
                 layout
                 transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                className="group flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-zinc-50"
+                className="group flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-zinc-50 dark:hover:bg-white/5"
               >
                 <button
                   type="button"
@@ -304,18 +304,18 @@ export function HabitChecklist({
                 </span>
                 <button type="button" tabIndex={-1} onClick={() => onToggle?.(h.id, !h.done)} className="min-w-0 flex-1 text-left">
                   <span className="relative inline-block max-w-full">
-                    <span className={cn("block truncate text-sm font-medium transition-colors duration-300", h.done ? "text-zinc-400" : "text-zinc-800")}>
+                    <span className={cn("block truncate text-sm font-medium transition-colors duration-300", h.done ? "text-zinc-400 dark:text-zinc-500" : "text-zinc-800 dark:text-zinc-100")}>
                       {h.label}
                     </span>
                     <motion.span
                       aria-hidden
-                      className="absolute left-0 top-1/2 h-px w-full origin-left bg-zinc-400"
+                      className="absolute left-0 top-1/2 h-px w-full origin-left bg-zinc-400 dark:bg-zinc-500"
                       initial={false}
                       animate={{ scaleX: h.done ? 1 : 0 }}
                       transition={{ duration: 0.3, ease: [0.65, 0, 0.35, 1] }}
                     />
                   </span>
-                  <span className="block truncate text-[11px] text-zinc-400">{h.meta}</span>
+                  <span className="block truncate text-[11px] text-zinc-400 dark:text-zinc-500">{h.meta}</span>
                 </button>
               </motion.li>
             );
@@ -327,7 +327,7 @@ export function HabitChecklist({
         <button
           type="button"
           onClick={onClearDone}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-zinc-200 py-2.5 text-xs font-medium text-zinc-500 active:bg-zinc-50"
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-zinc-200 py-2.5 text-xs font-medium text-zinc-500 active:bg-zinc-50 dark:border-white/10 dark:text-zinc-400 dark:active:bg-white/5"
         >
           <Trash2 className="h-3.5 w-3.5" /> Clear {doneCount} bought
         </button>

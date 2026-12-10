@@ -78,7 +78,7 @@ function CountUp({ value, format }: { value: number; format: KpiMetric["format"]
 function DeltaBadge({ delta, size = "sm" }: { delta: number | null; size?: "sm" | "xs" }) {
   if (delta === null)
     return (
-      <span className={cn("inline-flex rounded-md bg-zinc-100 font-medium text-zinc-500", size === "sm" ? "px-1.5 py-0.5 text-xs" : "px-1 py-px text-[10px]")}>
+      <span className={cn("inline-flex rounded-md bg-zinc-100 font-medium text-zinc-500 dark:bg-white/10 dark:text-zinc-400", size === "sm" ? "px-1.5 py-0.5 text-xs" : "px-1 py-px text-[10px]")}>
         new
       </span>
     );
@@ -191,18 +191,18 @@ export function KpiStatCard({ title = "Overview", metrics, defaultPeriod = "30D"
   if (!metric) return null;
 
   return (
-    <div className={cn("w-full rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.12)]", className)}>
+    <div className={cn("w-full rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.12)] dark:border-white/10 dark:bg-card", className)}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-200 bg-zinc-50">
-            <BarChart3 className="h-5 w-5 text-zinc-700" />
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-200 bg-zinc-50 dark:border-white/10 dark:bg-white/5">
+            <BarChart3 className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
           </div>
           <div className="min-w-0">
-            <h3 className="truncate text-lg leading-tight font-semibold tracking-tight text-zinc-900">{title}</h3>
-            <p className="text-xs text-zinc-500">Last {PERIOD_DAYS[period]} days</p>
+            <h3 className="truncate text-lg leading-tight font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">{title}</h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">Last {PERIOD_DAYS[period]} days</p>
           </div>
         </div>
-        <div role="tablist" aria-label="Period" className="flex shrink-0 rounded-xl border border-zinc-200 bg-zinc-100/70 p-0.5">
+        <div role="tablist" aria-label="Period" className="flex shrink-0 rounded-xl border border-zinc-200 bg-zinc-100/70 p-0.5 dark:border-white/10 dark:bg-white/5">
           {PERIODS.map((p) => (
             <button
               key={p}
@@ -212,14 +212,14 @@ export function KpiStatCard({ title = "Overview", metrics, defaultPeriod = "30D"
               onClick={() => setPeriod(p)}
               className={cn(
                 "relative rounded-[10px] px-2.5 py-1 text-xs font-medium transition-colors",
-                p === period ? "text-zinc-900" : "text-zinc-500 hover:text-zinc-700",
+                p === period ? "text-zinc-900 dark:text-zinc-50" : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200",
                 focusRing,
               )}
             >
               {p === period && (
                 <motion.span
                   layoutId={`${uid}-period`}
-                  className="absolute inset-0 rounded-[10px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_2px_6px_-2px_rgba(0,0,0,0.08)]"
+                  className="absolute inset-0 rounded-[10px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_2px_6px_-2px_rgba(0,0,0,0.08)] dark:bg-card"
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}
@@ -243,22 +243,22 @@ export function KpiStatCard({ title = "Overview", metrics, defaultPeriod = "30D"
               onClick={() => setMetricKey(m.key)}
               className={cn(
                 "relative min-w-0 rounded-2xl border px-2.5 py-2.5 text-left transition-colors",
-                active ? "border-zinc-200" : "border-transparent hover:bg-zinc-50",
+                active ? "border-zinc-200 dark:border-white/10" : "border-transparent hover:bg-zinc-50 dark:hover:bg-white/5",
                 focusRing,
               )}
             >
               {active && (
                 <motion.span
                   layoutId={`${uid}-metric`}
-                  className="absolute inset-0 rounded-2xl bg-zinc-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]"
+                  className="absolute inset-0 rounded-2xl bg-zinc-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:bg-white/5"
                   transition={{ type: "spring", stiffness: 380, damping: 32 }}
                 />
               )}
-              <span className="relative flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+              <span className="relative flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t.dot)} />
                 <span className="truncate">{m.label}</span>
               </span>
-              <span className="relative mt-1 block truncate text-[15px] font-semibold tracking-tight text-zinc-900 tabular-nums">
+              <span className="relative mt-1 block truncate text-[15px] font-semibold tracking-tight text-zinc-900 tabular-nums dark:text-zinc-50">
                 <CountUp value={aggregate(d.series, m.aggregate)} format={m.format} />
               </span>
               <span className="relative mt-1 block">
@@ -269,10 +269,10 @@ export function KpiStatCard({ title = "Overview", metrics, defaultPeriod = "30D"
         })}
       </div>
 
-      <div className="mt-3 rounded-2xl border border-zinc-200/70 p-3">
+      <div className="mt-3 rounded-2xl border border-zinc-200/70 p-3 dark:border-white/10">
         <div className="flex h-5 items-center justify-between">
-          <span className="text-xs font-medium text-zinc-500">{metric.label} per day</span>
-          <span className="text-[11px] text-zinc-400">vs previous {PERIOD_DAYS[period]} days</span>
+          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{metric.label} per day</span>
+          <span className="text-[11px] text-zinc-400 dark:text-zinc-500">vs previous {PERIOD_DAYS[period]} days</span>
         </div>
 
         <div
@@ -306,7 +306,7 @@ export function KpiStatCard({ title = "Overview", metrics, defaultPeriod = "30D"
               </clipPath>
             </defs>
             {[0.25, 0.5, 0.75].map((g) => (
-              <line key={g} x1={0} x2={W} y1={H * g} y2={H * g} strokeDasharray="3 5" vectorEffect="non-scaling-stroke" className="stroke-zinc-200" />
+              <line key={g} x1={0} x2={W} y1={H * g} y2={H * g} strokeDasharray="3 5" vectorEffect="non-scaling-stroke" className="stroke-zinc-200 dark:stroke-white/10" />
             ))}
             <motion.path
               key={`area-${chartKey}`}
@@ -340,28 +340,28 @@ export function KpiStatCard({ title = "Overview", metrics, defaultPeriod = "30D"
                 transition={{ duration: 0.12 }}
                 className="pointer-events-none absolute inset-0"
               >
-                <div className="absolute top-0 bottom-0 w-px bg-zinc-300" style={{ left: `${hxPct}%` }} />
+                <div className="absolute top-0 bottom-0 w-px bg-zinc-300 dark:bg-white/20" style={{ left: `${hxPct}%` }} />
                 <div
-                  className={cn("absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white", tone.ring)}
+                  className={cn("absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white dark:bg-card", tone.ring)}
                   style={{ left: `${hxPct}%`, top: `${hyPct}%` }}
                 />
                 <div
-                  className="absolute -translate-x-1/2 rounded-lg border border-zinc-200 bg-white/95 px-2 py-1 whitespace-nowrap shadow-[0_4px_16px_-4px_rgba(0,0,0,0.14)] backdrop-blur"
+                  className="absolute -translate-x-1/2 rounded-lg border border-zinc-200 bg-white/95 px-2 py-1 whitespace-nowrap shadow-[0_4px_16px_-4px_rgba(0,0,0,0.14)] backdrop-blur dark:border-white/10 dark:bg-popover/95"
                   style={{
                     left: `${Math.min(Math.max(hxPct, 16), 84)}%`,
                     top: hyPct < 50 ? undefined : 0,
                     bottom: hyPct < 50 ? 0 : undefined,
                   }}
                 >
-                  <p className="text-[10px] leading-3 text-zinc-400">{dateAt(hover)}</p>
-                  <p className="text-xs font-semibold text-zinc-900 tabular-nums">{formatValue(series[hover], metric.format)}</p>
+                  <p className="text-[10px] leading-3 text-zinc-400 dark:text-zinc-500">{dateAt(hover)}</p>
+                  <p className="text-xs font-semibold text-zinc-900 tabular-nums dark:text-zinc-50">{formatValue(series[hover], metric.format)}</p>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
-        <div className="mt-2 flex justify-between text-[10px] text-zinc-400 tabular-nums">
+        <div className="mt-2 flex justify-between text-[10px] text-zinc-400 tabular-nums dark:text-zinc-500">
           <span>{dateAt(0)}</span>
           <span>{dateAt(Math.floor((series.length - 1) / 2))}</span>
           <span>{dateAt(series.length - 1)}</span>

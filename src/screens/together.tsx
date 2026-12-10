@@ -50,17 +50,17 @@ export function TogetherScreen() {
       <Headline light="Living" bold="together" />
 
       {/* Segmented control, same spring pill as the 21st settings switches */}
-      <div role="tablist" className="relative flex rounded-full bg-white p-1 ring-1 ring-border">
+      <div role="tablist" className="relative flex rounded-full bg-white p-1 ring-1 ring-border dark:bg-card">
         {SEGMENTS.map((s) => (
           <button
             key={s}
             role="tab"
             aria-selected={segment === s}
             onClick={() => setSegment(s)}
-            className={`relative z-10 h-10 flex-1 rounded-full text-sm font-semibold transition-colors ${segment === s ? 'text-white' : 'text-muted-foreground'}`}
+            className={`relative z-10 h-10 flex-1 rounded-full text-sm font-semibold transition-colors ${segment === s ? 'text-white dark:text-[#150f1f]' : 'text-muted-foreground'}`}
           >
             {segment === s && (
-              <motion.span layoutId="together-pill" transition={{ type: 'spring', stiffness: 500, damping: 36 }} className="absolute inset-0 -z-10 rounded-full bg-[#1c1626]" />
+              <motion.span layoutId="together-pill" transition={{ type: 'spring', stiffness: 500, damping: 36 }} className="absolute inset-0 -z-10 rounded-full bg-[#1c1626] dark:bg-[#c4b5fd]" />
             )}
             {s}
           </button>
@@ -118,18 +118,18 @@ function Feed() {
               subtitle={m.id === me?.id ? 'You' : m.name}
               icon={
                 <span className="relative">
-                  <Flame className={`size-10 ${n > 0 ? 'fill-[#ffc94d] text-[#f28c0f]' : 'text-zinc-300'}`} aria-hidden="true" />
-                  <MemberAvatar member={m} className="absolute -right-2 -bottom-1 size-6 ring-2 ring-white" />
+                  <Flame className={`size-10 ${n > 0 ? 'fill-[#ffc94d] text-[#f28c0f]' : 'text-zinc-300 dark:text-zinc-600'}`} aria-hidden="true" />
+                  <MemberAvatar member={m} className="absolute -right-2 -bottom-1 size-6 ring-2 ring-white dark:ring-card" />
                 </span>
               }
-              className="shrink-0 rounded-[1.5rem] border-0 bg-white ring-1 ring-border"
+              className="shrink-0 rounded-[1.5rem] border-0 bg-white ring-1 ring-border dark:bg-card"
             />
           ))}
         </div>
         <p className="mt-2 px-1 text-xs text-muted-foreground">Weeks in a row with all your own jobs done. Away weeks don’t break it.</p>
       </div>
 
-      <div className="rounded-[1.75rem] bg-white p-4 ring-1 ring-border">
+      <div className="rounded-[1.75rem] bg-white p-4 ring-1 ring-border dark:bg-card">
         <p className="px-1 pb-2 text-sm font-semibold">What’s been happening</p>
         {events.length === 0 && <p className="px-1 py-6 text-sm text-muted-foreground">Nothing yet. Tick a chore and it shows up here.</p>}
         <ul className="flex flex-col divide-y">
@@ -230,7 +230,7 @@ function Money() {
         <Plus className="mr-2 size-5" /> Add an expense
       </Button>
 
-      <div className="rounded-[1.75rem] bg-white p-4 ring-1 ring-border">
+      <div className="rounded-[1.75rem] bg-white p-4 ring-1 ring-border dark:bg-card">
         <p className="px-1 pb-2 text-sm font-semibold">Recent</p>
         {recent.length === 0 && <p className="px-1 py-6 text-sm text-muted-foreground">Nothing yet. Add what you paid for the flat and Rota splits it evenly.</p>}
         <ul className="flex flex-col divide-y">
@@ -274,7 +274,7 @@ function Money() {
                     <span className="font-semibold">{nameOf(p.from)}</span> {p.from === me?.id ? 'pay' : 'pays'} <span className="font-semibold">{nameOf(p.to)}</span>
                     <span className="block font-semibold tabular-nums">{euro(p.amount)}</span>
                   </p>
-                  <Button size="sm" className="bg-[#1c1626] text-white" onClick={() => void addExpense({ kind: 'settle', title: 'Settle up', amount: p.amount, paidBy: p.from, split: [p.to] })}>
+                  <Button size="sm" className="bg-[#1c1626] text-white dark:bg-[#c4b5fd] dark:text-[#150f1f]" onClick={() => void addExpense({ kind: 'settle', title: 'Settle up', amount: p.amount, paidBy: p.from, split: [p.to] })}>
                     Paid
                   </Button>
                 </div>

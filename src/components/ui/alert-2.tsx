@@ -22,16 +22,16 @@ export interface Alert02Props {
 
 export default function Alert02({ person, title, text, meta, busy, onAccept, onDecline, acceptLabel = "Accept", declineLabel = "Decline", className }: Alert02Props) {
   return (
-    <Alert className={cn("relative rounded-[1.75rem] border border-[#f9a8d4]/50 bg-white p-4 shadow-[0_1px_6px_0_rgba(0,0,0,0.03)]", className)}>
+    <Alert className={cn("relative rounded-[1.75rem] border border-[#f9a8d4]/50 bg-white p-4 shadow-[0_1px_6px_0_rgba(0,0,0,0.03)] dark:bg-card", className)}>
       <div className="flex items-center gap-3">
         <div className="relative h-10 w-10 shrink-0">
           <MemberAvatar member={person} className="size-10" />
-          <div className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#ffc94d] ring-2 ring-white" />
+          <div className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-[#ffc94d] ring-2 ring-white dark:ring-card" />
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-[#1c1626]">{title}</p>
-          <p className="mt-0.5 text-[13px] text-zinc-500">{text}</p>
+          <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">{text}</p>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -43,7 +43,7 @@ export default function Alert02({ person, title, text, meta, busy, onAccept, onD
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-10 w-10 rounded-full p-0 text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                  className="h-10 w-10 rounded-full p-0 text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-zinc-500"
                   aria-label={declineLabel}
                   onClick={onDecline}
                 >
@@ -62,7 +62,7 @@ export default function Alert02({ person, title, text, meta, busy, onAccept, onD
 
       {meta && (
         <div className="mt-2 ml-13">
-          <p className="text-[12px] text-zinc-400">{meta}</p>
+          <p className="text-[12px] text-zinc-400 dark:text-zinc-500">{meta}</p>
         </div>
       )}
     </Alert>
