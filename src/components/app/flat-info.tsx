@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Eye, EyeOff, Mail, NotebookText, Pencil, Phone, Plus, Trash2, UserRound, Wifi } from 'lucide-react'
+import { Eye, EyeOff, Mail, NotebookText, Pencil, Phone, Plus, QrCode, Trash2, UserRound, Wifi } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -9,6 +9,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, D
 import { Input } from '@/components/ui/input'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
 import { Label } from '@/components/ui/label'
+import { QRCode } from '@/components/ui/qr-code'
 import { PasswordInput } from '@/components/ui/password-input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Textarea } from '@/components/ui/textarea'
@@ -228,8 +229,16 @@ function InfoFields({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =>
   )
 }
 
+/** Escape \ ; , : " in a Wi‑Fi QR field, as phone cameras expect */
+const qrEscape = (s: string) => s.replace(/([\\;,:"])/g, '\\$1')
+
+/** The standard Wi‑Fi QR payload: iPhone and Android cameras offer to join the network */
+const wifiQrValue = (ssid: string, password?: string) =>
+  password ? `WIFI:T:WPA;S:${qrEscape(ssid)};P:${qrEscape(password)};;` : `WIFI:T:nopass;S:${qrEscape(ssid)};;`
+
 function WifiTile({ item, onEdit }: { item: InfoItem; onEdit: () => void }) {
   const [shown, setShown] = useState(false)
+  const [qr, setQr] = useState(false)
   return (
     <div className="blob blob-mint rounded-[1.5rem] p-4">
       <div className="flex items-center gap-2">
@@ -240,6 +249,9 @@ function WifiTile({ item, onEdit }: { item: InfoItem; onEdit: () => void }) {
           <p className="text-xs opacity-70">Wi‑Fi</p>
           <p className="truncate font-semibold">{item.title}</p>
         </div>
+        <Button size="sm" variant="ghost" className="bg-white/60 hover:bg-white/80" onClick={() => setQr(true)} aria-label="Show Wi‑Fi QR code">
+          <QrCode className="mr-1 size-4" /> QR
+        </Button>
         <Button size="icon-sm" variant="ghost" className="hover:bg-white/50" onClick={onEdit} aria-label="Edit Wi‑Fi">
           <Pencil className="size-4" />
         </Button>
@@ -261,6 +273,27 @@ function WifiTile({ item, onEdit }: { item: InfoItem; onEdit: () => void }) {
       ) : (
         <p className="mt-3 text-sm opacity-70">No password saved. It may be an open network.</p>
       )}
+
+      <Drawer open={qr} onOpenChange={setQr}>
+        <DrawerContent>
+          <div className="mx-auto w-full max-w-md">
+            <DrawerHeader className="text-center">
+              <DrawerTitle>Join {item.title}</DrawerTitle>
+              <DrawerDescription>Guests point their phone camera at this code and tap to join. No typing the password.</DrawerDescription>
+            </DrawerHeader>
+            <div className="flex justify-center px-4 pb-2">
+              <div className="rounded-[1.75rem] border bg-white p-4 shadow-sm">
+                <QRCode value={wifiQrValue(item.title, item.secret)} size={260} variant="rounded" margin={2} aria-label={`QR code to join the Wi‑Fi ${item.title}`} />
+              </div>
+            </div>
+            <DrawerFooter>
+              <Button size="lg" variant="outline" onClick={() => setQr(false)}>
+                Done
+              </Button>
+            </DrawerFooter>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   )
 }

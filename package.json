@@ -30,6 +30,7 @@
     "debounce": "^4.0.0",
     "lucide-react": "^1.88.0",
     "motion": "^15.0.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-easy-crop": "^6.2.5",
@@ -43,6 +44,7 @@
   "devDependencies": {
     "@fontsource/caveat": "^5.3.1",
     "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
