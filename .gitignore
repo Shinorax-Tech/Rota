@@ -30,3 +30,6 @@ supabase/*.secret.sql
 .env
 .env.*
 !.env.example
+
+# Receipt reader files, copied from node_modules by scripts/copy-ocr.mjs
+public/ocr

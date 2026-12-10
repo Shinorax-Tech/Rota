@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { motion } from 'motion/react'
-import { Flame, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
+import { Flame, Paperclip, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
 import HabitChecklist, { type Habit } from '@/components/habit-checklist'
 import { Reactions, emojiIcon, type Reaction, type ReactionOption } from '@/components/reactions'
 import { StreakBadge } from '@/components/streak-badge'
@@ -16,9 +16,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useActions } from '@/lib/actions'
+import type { ReceiptGuess } from '@/lib/ocr'
 import { activity, balances, houseScore, settleUp, weeklyStreak } from '@/lib/stats'
 import { useFlat } from '@/lib/store'
-import type { Expense } from '@/lib/types'
+import type { Expense, ExpenseFile } from '@/lib/types'
+import { ReceiptPicker } from '@/components/app/expense-files'
+import { deleteReceipts } from '@/lib/receipts'
 
 const SEGMENTS = ['Feed', 'Shopping', 'Money'] as const
 type Segment = (typeof SEGMENTS)[number]
@@ -126,7 +129,7 @@ function Feed() {
             />
           ))}
         </div>
-        <p className="mt-2 px-1 text-xs text-muted-foreground">Weeks in a row with all your own jobs done. Away weeks don’t break it.</p>
+        <p className="mt-2 px-1 text-xs text-muted-foreground">Weeks in a row with all your own jobs done. Weeks on a break don’t count against it.</p>
       </div>
 
       <div className="rounded-[1.75rem] bg-white p-4 ring-1 ring-border dark:bg-card">
@@ -206,6 +209,7 @@ function Money() {
   const { addExpense, removeExpense } = useActions()
   const [adding, setAdding] = useState(false)
   const [settling, setSettling] = useState(false)
+  const [open, setOpen] = useState<string | null>(null)
   const bal = useMemo(() => balances(state), [state])
   const plan = useMemo(() => settleUp(bal), [bal])
   const mine = bal.get(me?.id ?? '') ?? 0
@@ -236,9 +240,24 @@ function Money() {
         <ul className="flex flex-col divide-y">
           {recent.map((e) => (
             <li key={e.id} className="flex items-center gap-3 px-1 py-3">
+              <button
+                type="button"
+                disabled={e.kind === 'settle'}
+                onClick={() => setOpen(e.id)}
+                aria-label={e.kind === 'settle' ? undefined : `${e.title}: details and receipts`}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              >
               <MemberAvatar member={person(e.paidBy)} className="size-9 shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{e.kind === 'settle' ? `${nameOf(e.paidBy)} paid ${nameOf(e.split[0])} back` : e.title}</p>
+                <p className="flex items-center gap-1.5 text-sm font-medium">
+                  <span className="truncate">{e.kind === 'settle' ? `${nameOf(e.paidBy)} paid ${nameOf(e.split[0])} back` : e.title}</span>
+                  {!!e.files?.length && (
+                    <span className="flex shrink-0 items-center gap-0.5 text-xs font-normal text-muted-foreground" aria-label={`${e.files.length} receipt${e.files.length > 1 ? 's' : ''}`}>
+                      <Paperclip className="size-3" />
+                      {e.files.length > 1 && e.files.length}
+                    </span>
+                  )}
+                </p>
                 <p className="truncate text-xs text-muted-foreground">
                   {e.kind === 'settle'
                     ? ago(e.at)
@@ -246,6 +265,7 @@ function Money() {
                 </p>
               </div>
               <span className="text-sm font-semibold tabular-nums">{euro(e.amount)}</span>
+              </button>
               {(e.paidBy === me?.id || e.addedBy === me?.id || (e.kind === 'settle' && e.split[0] === me?.id)) && (
                 <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" aria-label="Delete" onClick={() => void removeExpense(e)}>
                   <Trash2 className="size-4" />
@@ -257,6 +277,7 @@ function Money() {
       </div>
 
       <AddExpenseDrawer open={adding} onOpenChange={setAdding} onSave={addExpense} />
+      <ExpenseDrawer expense={state.expenses.find((e) => e.id === open) ?? null} onClose={() => setOpen(null)} />
 
       <Drawer open={settling} onOpenChange={setSettling}>
         <DrawerContent>
@@ -294,6 +315,7 @@ function AddExpenseDrawer({ open, onOpenChange, onSave }: { open: boolean; onOpe
   const [amount, setAmount] = useState('')
   const [paidBy, setPaidBy] = useState(me?.id ?? '')
   const [split, setSplit] = useState<string[]>(() => state.members.map((m) => m.id))
+  const [files, setFiles] = useState<ExpenseFile[]>([])
   const cents = parseCents(amount)
   const valid = title.trim() && cents > 0 && cents < 10_000_000 && split.length > 0 && paidBy
 
@@ -302,12 +324,19 @@ function AddExpenseDrawer({ open, onOpenChange, onSave }: { open: boolean; onOpe
     setAmount('')
     setPaidBy(me?.id ?? '')
     setSplit(state.members.map((m) => m.id))
+    setFiles([])
   }
   const save = async () => {
     if (!valid) return
-    await onSave({ kind: 'expense', title: title.trim().slice(0, 60), amount: cents, paidBy, split })
+    await onSave({ kind: 'expense', title: title.trim().slice(0, 60), amount: cents, paidBy, split, ...(files.length ? { files } : {}) })
+    setFiles([]) // saved with the expense, so closing mustn't delete them
     reset()
     onOpenChange(false)
+  }
+  /** What the phone read off a receipt fills the fields that are still empty */
+  const fillFrom = (guess: ReceiptGuess) => {
+    if (guess.title) setTitle((t) => t || guess.title!.slice(0, 60))
+    if (guess.amount) setAmount((a) => a || (guess.amount! / 100).toFixed(2).replace('.', ','))
   }
 
   return (
@@ -315,6 +344,8 @@ function AddExpenseDrawer({ open, onOpenChange, onSave }: { open: boolean; onOpe
       open={open}
       onOpenChange={(o) => {
         if (o) reset()
+        // Closed without saving: the receipts uploaded for it aren't needed
+        else if (files.length) void deleteReceipts(files.map((f) => f.path))
         onOpenChange(o)
       }}
     >
@@ -325,12 +356,13 @@ function AddExpenseDrawer({ open, onOpenChange, onSave }: { open: boolean; onOpe
             <DrawerDescription>Split evenly between the people you tick.</DrawerDescription>
           </DrawerHeader>
           <form
-            className="flex flex-col gap-4 px-4"
+            className="flex max-h-[60svh] flex-col gap-4 overflow-y-auto px-4"
             onSubmit={(e) => {
               e.preventDefault()
               void save()
             }}
           >
+            <ReceiptPicker value={files} onChange={setFiles} onRead={fillFrom} />
             <div className="grid grid-cols-[1fr_7rem] gap-3">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="exp-title">What for?</Label>
@@ -383,3 +415,46 @@ function AddExpenseDrawer({ open, onOpenChange, onSave }: { open: boolean; onOpe
     </Drawer>
   )
 }
+
+/** One expense: who paid, who shares it, and its receipts (anyone in the flat can add one) */
+function ExpenseDrawer({ expense, onClose }: { expense: Expense | null; onClose: () => void }) {
+  const { state, me, put } = useFlat()
+  const nameOf = (id: string) => (id === me?.id ? 'You' : (state.members.find((m) => m.id === id)?.name ?? 'Someone'))
+  return (
+    <Drawer open={!!expense} onOpenChange={(o) => !o && onClose()}>
+      <DrawerContent>
+        {expense && (
+          <div className="mx-auto w-full max-w-md">
+            <DrawerHeader>
+              <DrawerTitle>{expense.title}</DrawerTitle>
+              <DrawerDescription>
+                {euro(expense.amount)} · {nameOf(expense.paidBy)} paid {formatDistanceToNowStrict(expense.at, { addSuffix: true })}
+              </DrawerDescription>
+            </DrawerHeader>
+            <div className="flex max-h-[60svh] flex-col gap-4 overflow-y-auto px-4">
+              <div className="flex flex-col divide-y rounded-2xl border">
+                {expense.split.map((id) => (
+                  <div key={id} className="flex items-center gap-3 px-3 py-2.5">
+                    <MemberAvatar member={state.members.find((m) => m.id === id)} className="size-8" />
+                    <span className="flex-1 text-sm font-medium">{nameOf(id)}</span>
+                    <span className="text-sm text-muted-foreground tabular-nums">{euro(Math.round(expense.amount / expense.split.length))}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Receipts and bills</Label>
+                <ReceiptPicker
+                  value={expense.files ?? []}
+                  onChange={(files) => void put('expenses', { ...expense, files })}
+                  canRemove={(f) => f.addedBy === me?.id}
+                />
+              </div>
+            </div>
+            <DrawerFooter />
+          </div>
+        )}
+      </DrawerContent>
+    </Drawer>
+  )
+}
+

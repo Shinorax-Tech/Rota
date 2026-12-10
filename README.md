@@ -82,17 +82,43 @@ so the database accepts these entries.
 
 ## How the rotation works
 
-- Each weekly chore has its own order of people. The top person has it this week,
-  and it moves one step down the list every Monday.
+- Each chore has its own order of people. The top person has the next turn,
+  and it moves one step down the list each time the chore comes round.
+- A chore comes round every week, every 2 weeks, on the first weekday of each month, or on a
+  **custom** schedule: every N days (from a start day), every N weeks on a weekday, or every N months
+  on a day of the month (or the last day). Every-few-days chores are ticked per day, the rest per week.
+  The daily reminder in `rota-push` uses the same rule (`occurrences()` in src/lib/rotation.ts), so
+  redeploy it after changing either.
 - Untick someone on a chore to leave them out of it.
-- Switch someone to **Away** on the House tab and every chore rotates between the people at home.
+- Switch someone off in **Who's home** (they're *on a break*) and every chore rotates between the rest.
 - When someone joins, they're added to every chore and the chores are spread so people get different ones each week.
+
+## Home and Out
+
+Tap your own name at the top of any tab to say you're **Home** or **Out**; a dot on everyone's photo
+shows it. It's only for the flatmates' information: the rota never reads it. In **Who's home**, anyone
+can switch on *Use my location*: they save their home spot once while in the flat, and each time Rota
+opens the phone checks whether it's within 150 m and sets Home or Out. The spot stays on that phone and
+only "home" or "out" is sent. A web app can't follow location in the background, so between opens the
+status is whatever was last set. Run [`supabase/presence.sql`](supabase/presence.sql) once (after
+`membership.sql`); everyone can only set their own status.
+
+## Receipts and bills
+
+Each expense can carry up to 5 receipt photos or PDF bills. **Scan a receipt or bill** in *Add an
+expense* uploads it and reads the shop and the total to fill in the form; tap an expense in the list to
+see its receipts or add more. Reading happens on the phone (Tesseract with the German model for photos,
+pdf.js for PDFs), served from `/ocr` on Rota's own site (`scripts/copy-ocr.mjs` copies it from
+node_modules before every build), so nothing goes to an outside service. Photos are shrunk to a JPEG
+(at most 2200 px, location data dropped). Run [`supabase/receipts.sql`](supabase/receipts.sql) once:
+it makes the private `receipts` bucket, which only the flat can read and add to, and where only the
+uploader can delete a file.
 
 ## UI components
 
 Every UI component comes from [21st.dev](https://21st.dev):
 Bottom Nav Bar, Onboarding Welcome Screen, Onboarding Form,
-Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, Scroll Area 6 chat messages (with the shadcn Scroll Area), Image Preview (Spectrum UI) for chat photos, Verification Code (diarmuradi, as the PIN confirm for privileged actions), Feedback Dialog (Pasta UI, the delete-account feedback form), Radio cards (xevrion, picking who gets the flat), and the shadcn/ui button, input, label, card, checkbox, switch,
+Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, Scroll Area 6 chat messages (with the shadcn Scroll Area), Image Preview (Spectrum UI) for chat photos, Verification Code (diarmuradi, as the PIN confirm for privileged actions), Feedback Dialog (Pasta UI, the delete-account feedback form), Radio cards (xevrion, picking who gets the flat), Status picker (xevrion, Home / Out), Schedule Picker (redrob-labs, the chore repeat picker), Attachment States (uiable, receipts on expenses), and the shadcn/ui button, input, label, card, checkbox, switch,
 badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
 ## Brand

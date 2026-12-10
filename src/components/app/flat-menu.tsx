@@ -120,6 +120,7 @@ export function FlatMenu() {
   const isCreator = apartment.admin_id === user.id
   const people = state.members.length
   const away = state.members.filter((m) => m.away).length
+  const home = state.members.filter((m) => m.presence === 'home').length
   const back = () => setFlatMenuPanel(null)
   /** Close the sheet first, then do something that opens its own screen */
   const thenClose = (fn: () => void) => () => {
@@ -149,7 +150,7 @@ export function FlatMenu() {
           id: 'people',
           icon: Users,
           title: isAdmin ? 'Flatmates and admins' : 'Who’s home',
-          hint: `${people} flatmate${people === 1 ? '' : 's'}${away ? ` · ${away} away` : ''}`,
+          hint: `${home} of ${people} home${away ? ` · ${away} on a break` : ''}`,
           detail: <WhosHome />,
         },
         ...(isAdmin ? [{ id: 'photo', icon: ImagePlus, title: 'Flat photo', hint: apartment.photo ? 'Change or remove it' : 'Add a photo of your place', detail: <FlatPhotoSettings /> }] : []),

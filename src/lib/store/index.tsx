@@ -5,7 +5,7 @@ import { errorToast } from '@/components/ui/toast1'
 import { notify } from '../push'
 import { weekKeyOf } from '../rotation'
 import { FLAT_PHOTOS } from '../photo'
-import { EXTRA_COLS, emptyState, type Apartment, type Chore, type FlatState, type ExtraCollection, type ItemCollection, type JoinRequest, type Member, type User } from '../types'
+import { EXTRA_COLS, emptyState, type Apartment, type Chore, type FlatState, type ExtraCollection, type ItemCollection, type JoinRequest, type Member, type Presence, type User } from '../types'
 
 const ME_KEY = 'flat-tasks:user'
 const INVITE_KEY = 'flat-tasks:invite'
@@ -57,6 +57,8 @@ type Ctx = {
   cancelRequest(): Promise<void>
   answerRequest(req: JoinRequest, accept: boolean): Promise<void>
   setAway(memberId: string, away: boolean): Promise<void>
+  /** Set my own Home / Out status (information only, the rota ignores it). Returns an error message or null */
+  setPresence(status: Presence): Promise<string | null>
   /** Admins can make other members admins too, or take it back (needs the admin's own PIN). Returns an error message or null */
   setRole(memberIds: string[], role: 'admin' | 'member', pin: string): Promise<string | null>
   /** Admins take a flatmate out of the flat and its rotations (needs the admin's own PIN) */
@@ -157,19 +159,39 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     }
     setMyRequest(undefined)
     const aptId = membership.apartment_id
-    const [apt, members, items, reqs, extras] = await Promise.all([
+    const memberCols = 'role, away, presence, presence_at, user:users(id, username, display_name, avatar_url, color)'
+    const [apt, firstTry, items, reqs, extras] = await Promise.all([
       supabase.from('apartments').select('*').eq('id', aptId).single(),
-      supabase.from('apartment_members').select('role, away, user:users(id, username, display_name, avatar_url, color)').eq('apartment_id', aptId).order('joined_at'),
+      supabase.from('apartment_members').select(memberCols).eq('apartment_id', aptId).order('joined_at'),
       supabase.from('flat_items').select('col, data').eq('flat', aptId),
       supabase.from('join_requests').select('*, user:users(id, username, display_name, avatar_url, color)').eq('apartment_id', aptId).eq('status', 'pending').order('created_at'),
       // New features live in flat_extras; until that table exists this just comes back empty
       supabase.from('flat_extras').select('col, data').eq('flat', aptId),
     ])
+    // Before presence.sql there are no status columns: load without them
+    type MemberRow = { role: Member['role']; away: boolean; presence?: Member['presence']; presence_at?: string | null; user: unknown }
+    let members = firstTry as unknown as { data: MemberRow[] | null; error: unknown }
+    if (members.error)
+      members = (await supabase
+        .from('apartment_members')
+        .select('role, away, user:users(id, username, display_name, avatar_url, color)')
+        .eq('apartment_id', aptId)
+        .order('joined_at')) as unknown as typeof members
     setApartment(apt.data ?? undefined)
     const next = emptyState()
     next.members = (members.data ?? []).map((m) => {
-      const mu = m.user as unknown as User
-      return { id: mu.id, name: mu.display_name, username: mu.username, avatarUrl: mu.avatar_url, color: mu.color, away: m.away, role: m.role }
+      const mu = m.user as User
+      return {
+        id: mu.id,
+        name: mu.display_name,
+        username: mu.username,
+        avatarUrl: mu.avatar_url,
+        color: mu.color,
+        away: m.away,
+        role: m.role,
+        presence: m.presence ?? null,
+        presenceAt: m.presence_at ? Date.parse(m.presence_at) : undefined,
+      }
     })
     for (const r of items.data ?? []) (next[r.col as ItemCollection] as unknown[] | undefined)?.push(r.data)
     for (const r of extras.data ?? []) (next[r.col as ExtraCollection] as unknown[] | undefined)?.push(r.data)
@@ -403,6 +425,25 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       setState((s) => ({ ...s, members: s.members.map((m) => (m.id === memberId ? { ...m, away } : m)) }))
       const { error } = await supabase.from('apartment_members').update({ away }).match({ apartment_id: apartment.id, user_id: memberId })
       if (error) saveFailed(error)
+    },
+
+    async setPresence(status) {
+      if (!apartment || !user) return 'No apartment'
+      const before = state.members.find((m) => m.id === user.id)
+      setState((s) => ({ ...s, members: s.members.map((m) => (m.id === user.id ? { ...m, presence: status, presenceAt: Date.now() } : m)) }))
+      const res = await rpcOrMissing<string>('set_presence', { p_flat: apartment.id, p_status: status })
+      const err = res.missing
+        ? 'Home and Out need the latest Rota update in the database. Ask the app admin to run presence.sql.'
+        : res.error
+          ? navigator.onLine
+            ? res.error.message
+            : 'You’re offline. Try again when you’re back online.'
+          : res.data === 'ok'
+            ? null
+            : 'That didn’t work. Try again in a moment.'
+      if (err && before)
+        setState((s) => ({ ...s, members: s.members.map((m) => (m.id === user.id ? { ...m, presence: before.presence, presenceAt: before.presenceAt } : m)) }))
+      return err
     },
 
     async setRole(memberIds, role, pin) {

@@ -23,9 +23,16 @@ export type Member = {
   username: string
   avatarUrl: string | null
   color: string
+  /** On a break: the chore rota skips them while this is on */
   away: boolean
   role: 'admin' | 'member'
+  /** Home or out right now, for the others to see. Never changes the rota. */
+  presence?: Presence | null
+  /** When they last set it (ms) */
+  presenceAt?: number
 }
+
+export type Presence = 'home' | 'out' | 'on_way'
 
 export type Chore = {
   id: string
@@ -38,12 +45,27 @@ export type Chore = {
   anchorWeek: string
   /** How often it comes round. Missing means weekly (older chores). */
   repeat?: Repeat
+  /** repeat 'custom': every N days, weeks or months */
+  custom?: CustomRepeat
+  /** repeat 'custom': the date (yyyy-MM-dd) of rotation[0]'s turn; turns are counted from here */
+  anchorDate?: string
   createdAt: number
 }
 
-export type Repeat = 'weekly' | 'fortnightly' | 'monthly'
+export type Repeat = 'weekly' | 'fortnightly' | 'monthly' | 'custom'
 
-/** A recurring chore marked done for one week. id = `${choreId}_${weekKey}` */
+/**
+ * Every 3 days, every 3 weeks on Saturday, on the 1st of every month, every 2 months on the
+ * last day… Weeks use the chore's dueWeekday.
+ */
+export type CustomRepeat = {
+  every: number
+  unit: 'day' | 'week' | 'month'
+  /** unit 'month': day of the month, 1–31 (shorter months use their last day), or 0 for the last day */
+  monthDay?: number
+}
+
+/** A recurring chore marked done for one turn. id = `${choreId}_${weekKey}`; chores that repeat every few days use the day instead of the week */
 export type Completion = {
   id: string
   choreId: string
@@ -103,6 +125,20 @@ export type Expense = {
   at: number
   /** Who typed it in (may differ from paidBy). Missing on older entries. */
   addedBy?: string
+  /** Receipt photos and PDF bills (receipts bucket, db/receipts.sql) */
+  files?: ExpenseFile[]
+}
+
+/** A receipt or bill attached to an expense */
+export type ExpenseFile = {
+  /** "<flat>/<uuid>.jpg" or ".pdf" in the receipts bucket */
+  path: string
+  kind: 'image' | 'pdf'
+  /** The file's own name, for PDFs ("Rechnung-11-2026.pdf") */
+  name: string
+  /** Bytes */
+  size: number
+  addedBy: string
 }
 
 /** One entry on the flat info board: Wi-Fi, a contact (landlord, Hausmeister…) or a note (quiet hours…) */
