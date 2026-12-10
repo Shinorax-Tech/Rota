@@ -25,3 +25,8 @@ dist-ssr
 
 # Files with server keys: never commit
 supabase/*.secret.sql
+
+# Local keys
+.env
+.env.*
+!.env.example
