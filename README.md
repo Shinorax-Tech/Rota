@@ -109,3 +109,9 @@ production builds (`npm run build`, then `npm run preview` to try it locally).
 - After the first screen shows, the other tabs download quietly so switching is instant and works
   offline (skipped with Data Saver on).
 - React and Supabase sit in their own files, so a new deploy only re-downloads Rota's own code.
+
+## Dark mode
+
+Rota follows the phone's light or dark setting, and House → **Appearance** can pin it to Light or Dark
+(saved per phone). `public/theme.js` sets the theme before the first paint, so there's no white flash,
+and also colours the phone's status bar to match. The dark palette lives under `.dark` in `src/index.css`.

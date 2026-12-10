@@ -56,9 +56,9 @@ const SWAP = { duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
 const BLINK = { duration: 1.1, repeat: Number.POSITIVE_INFINITY };
 const SHAKE = { x: [0, -8, 8, -5, 5, 0] };
 const CELL =
-  "relative flex aspect-[5/6] w-12 min-w-0 items-center justify-center rounded-xl border border-input bg-white/80 font-semibold text-foreground text-xl tabular-nums shadow-xs transition-colors duration-200";
+  "relative flex aspect-[5/6] w-12 min-w-0 items-center justify-center rounded-xl border border-input bg-white/80 dark:bg-input/30 font-semibold text-foreground text-xl tabular-nums shadow-xs transition-colors duration-200";
 const RING =
-  "pointer-events-none absolute -inset-px rounded-xl border-2 border-[#1c1626] ring-4 ring-[#7c5cff]/20 group-data-[status=error]/otp:border-destructive group-data-[status=error]/otp:ring-destructive/15";
+  "pointer-events-none absolute -inset-px rounded-xl border-2 border-[#1c1626] dark:border-[#c4b5fd] ring-4 ring-[#7c5cff]/20 group-data-[status=error]/otp:border-destructive group-data-[status=error]/otp:ring-destructive/15";
 const ROOT = "group/otp flex flex-col gap-2 has-disabled:opacity-50";
 
 export const cleanCode = (value: string, length: number): string => value.replace(NON_DIGITS, "").slice(0, length);
