@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Home, ListChecks, MessagesSquare, Repeat, Users, type LucideIcon } from 'lucide-react'
 import { BottomNavBar } from '@/components/ui/bottom-nav-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
@@ -10,17 +10,57 @@ import { MessageLoading } from '@/components/ui/message-loading'
 import { Badge } from '@/components/ui/badge'
 import { ChatProvider, useChat } from '@/lib/chat'
 
-// Each tab (and the sign-up screens) is its own download, fetched the first time it's
-// opened, so the app shell appears quickly
-const WeekScreen = lazy(() => import('@/screens/week').then((m) => ({ default: m.WeekScreen })))
-const CalendarScreen = lazy(() => import('@/screens/calendar').then((m) => ({ default: m.CalendarScreen })))
-const ChoresScreen = lazy(() => import('@/screens/chores').then((m) => ({ default: m.ChoresScreen })))
-const TogetherScreen = lazy(() => import('@/screens/together').then((m) => ({ default: m.TogetherScreen })))
-const HouseScreen = lazy(() => import('@/screens/house').then((m) => ({ default: m.HouseScreen })))
+// Each tab (and the sign-up screens) is its own download, so the app shell appears quickly.
+// Once the first tab is showing, the others download quietly in the background (see
+// usePrefetchTabs), so switching tabs is instant and works offline
+const loadTabs = {
+  week: () => import('@/screens/week'),
+  calendar: () => import('@/screens/calendar'),
+  chores: () => import('@/screens/chores'),
+  chat: () => import('@/screens/chat'),
+  together: () => import('@/screens/together'),
+  house: () => import('@/screens/house'),
+}
+const WeekScreen = lazy(() => loadTabs.week().then((m) => ({ default: m.WeekScreen })))
+const CalendarScreen = lazy(() => loadTabs.calendar().then((m) => ({ default: m.CalendarScreen })))
+const ChoresScreen = lazy(() => loadTabs.chores().then((m) => ({ default: m.ChoresScreen })))
+const TogetherScreen = lazy(() => loadTabs.together().then((m) => ({ default: m.TogetherScreen })))
+const HouseScreen = lazy(() => loadTabs.house().then((m) => ({ default: m.HouseScreen })))
 const SignedOut = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.SignedOut })))
 const NoApartment = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.NoApartment })))
-const ChatScreen = lazy(() => import('@/screens/chat').then((m) => ({ default: m.ChatScreen })))
+const ChatScreen = lazy(() => loadTabs.chat().then((m) => ({ default: m.ChatScreen })))
 const AdminScreen = lazy(() => import('@/screens/admin').then((m) => ({ default: m.AdminScreen })))
+
+/** Tells the service worker which app files are downloaded, so Rota can open offline */
+function keepDownloadedFiles() {
+  const urls = performance
+    .getEntriesByType('resource')
+    .map((r) => new URL(r.name).pathname)
+    .filter((p) => p.startsWith('/assets/'))
+  void navigator.serviceWorker?.ready.then((reg) => reg.active?.postMessage({ type: 'rota:keep', urls }))
+}
+
+/** After the first screen is up and the phone is idle, fetch the other tabs one by one */
+function usePrefetchTabs() {
+  useEffect(() => {
+    // Respect Data Saver and very slow connections
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (conn?.saveData || conn?.effectiveType === 'slow-2g') return
+    let cancelled = false
+    const idle = (cb: () => void) =>
+      typeof requestIdleCallback === 'function' ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500)
+    idle(async () => {
+      for (const load of Object.values(loadTabs)) {
+        if (cancelled) return
+        await load().catch(() => {})
+      }
+      keepDownloadedFiles()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+}
 
 /** rota-task.netlify.app/admin opens the admin portal (the database decides who may use it) */
 const onAdminPage = () => location.pathname.replace(/\/+$/, '') === '/admin'
@@ -82,6 +122,7 @@ function Shell() {
 
 function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number) => void; scroller: React.RefObject<HTMLDivElement | null> }) {
   const chat = useChat()
+  usePrefetchTabs()
   const Screen = tabs[tab].screen
   const fallback = (
     <div className="grid min-h-[60svh] place-items-center" aria-label="Loading">

@@ -34,6 +34,24 @@ if ('serviceWorker' in navigator) {
     reloaded = true
     location.reload()
   })
+  // The service worker opens the saved copy of Rota straight away and checks for a newer
+  // one. If there is one: switch now if Rota only just opened, otherwise the next time
+  // it goes into the background, so nobody loses what they were typing
+  const openedAt = Date.now()
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type !== 'rota:update' || reloaded) return
+    if (Date.now() - openedAt < 5000) {
+      reloaded = true
+      location.reload()
+      return
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && !reloaded) {
+        reloaded = true
+        location.reload()
+      }
+    })
+  })
   window.addEventListener('load', async () => {
     const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
     // An installed app is often resumed rather than reopened: check for updates then too

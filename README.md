@@ -98,3 +98,14 @@ Rota is a Progressive Web App. Once it's hosted on an https address:
 `public/manifest.webmanifest` holds the name, icons and colours; `public/sw.js` caches the app shell so it
 opens without a connection (Supabase data is always fetched live). The service worker only runs in
 production builds (`npm run build`, then `npm run preview` to try it locally).
+
+## Speed and offline
+
+- Rota keeps a copy of your flat on the phone and opens straight onto it, then swaps in the live data a
+  moment later. Losing signal no longer logs you out; changes catch up as soon as you're back online.
+- The service worker opens the saved app instantly and checks for a new version in the background. If
+  Rota was just updated, it switches to the new version right away when you've only just opened it, or
+  the next time it goes into the background otherwise.
+- After the first screen shows, the other tabs download quietly so switching is instant and works
+  offline (skipped with Data Saver on).
+- React and Supabase sit in their own files, so a new deploy only re-downloads Rota's own code.

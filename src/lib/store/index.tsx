@@ -9,6 +9,30 @@ import { EXTRA_COLS, emptyState, type Apartment, type Chore, type FlatState, typ
 const ME_KEY = 'flat-tasks:user'
 const INVITE_KEY = 'flat-tasks:invite'
 
+/**
+ * The flat as it was last seen on this phone. The app opens straight onto it while the
+ * fresh copy loads, so a slow connection doesn't mean a loading screen every time.
+ */
+const SNAPSHOT_KEY = (userId: string) => `rota:snapshot:${userId}`
+type Snapshot = { v: 1; user: User; apartment: Apartment; state: FlatState; requests: Ctx['requests'] }
+function readSnapshot(userId: string | null): Snapshot | null {
+  if (!userId) return null
+  try {
+    const s = JSON.parse(localStorage.getItem(SNAPSHOT_KEY(userId)) ?? 'null') as Snapshot | null
+    return s?.v === 1 && s.user?.id === userId ? { ...s, state: { ...emptyState(), ...s.state } } : null
+  } catch {
+    return null
+  }
+}
+function writeSnapshot(userId: string, snap: Omit<Snapshot, 'v'> | null) {
+  try {
+    if (snap) localStorage.setItem(SNAPSHOT_KEY(userId), JSON.stringify({ v: 1, ...snap }))
+    else localStorage.removeItem(SNAPSHOT_KEY(userId))
+  } catch {
+    // Storage full or blocked: the app still works, it just opens with a loading screen
+  }
+}
+
 /** Pick up ?join=ABC123 from an invite link and keep it until the person is signed in */
 function captureInvite() {
   const url = new URL(location.href)
@@ -76,12 +100,13 @@ async function apartmentExists(id: string) {
 
 export function FlatProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null>(() => localStorage.getItem(ME_KEY))
-  const [ready, setReady] = useState(false)
-  const [user, setUser] = useState<User>()
-  const [apartment, setApartment] = useState<Apartment>()
+  const [snapshot] = useState(() => readSnapshot(userId))
+  const [ready, setReady] = useState(!!snapshot)
+  const [user, setUser] = useState<User | undefined>(snapshot?.user)
+  const [apartment, setApartment] = useState<Apartment | undefined>(snapshot?.apartment)
   const [myRequest, setMyRequest] = useState<Ctx['myRequest']>()
-  const [requests, setRequests] = useState<Ctx['requests']>([])
-  const [state, setState] = useState<FlatState>(emptyState)
+  const [requests, setRequests] = useState<Ctx['requests']>(snapshot?.requests ?? [])
+  const [state, setState] = useState<FlatState>(() => snapshot?.state ?? emptyState())
   const [invite, setInvite] = useState<string | null>(() => sessionStorage.getItem(INVITE_KEY))
   const linked = useRef<string | null>(null)
 
@@ -97,6 +122,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     if (linked.current !== userId) {
       const link = await rpcOrMissing<boolean>('link_session', { p_user_id: userId })
       if (!link.missing && !link.error && link.data === false) {
+        writeSnapshot(userId, null)
         localStorage.removeItem(ME_KEY)
         setUserId(null)
         setReady(true)
@@ -104,8 +130,14 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       }
       if (!link.missing && link.data) linked.current = userId
     }
-    const { data: u } = await supabase.from('users').select('*').eq('id', userId).maybeSingle()
+    const { data: u, error: userError } = await supabase.from('users').select('*').eq('id', userId).maybeSingle()
+    // Offline or a flaky connection: keep showing what we have instead of logging out
+    if (userError) {
+      setReady(true)
+      return
+    }
     if (!u) {
+      writeSnapshot(userId, null)
       localStorage.removeItem(ME_KEY)
       setUserId(null)
       setReady(true)
@@ -113,8 +145,13 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     }
     setUser(u)
 
-    const { data: membership } = await supabase.from('apartment_members').select('apartment_id').eq('user_id', userId).limit(1).maybeSingle()
+    const { data: membership, error: membershipError } = await supabase.from('apartment_members').select('apartment_id').eq('user_id', userId).limit(1).maybeSingle()
+    if (membershipError) {
+      setReady(true)
+      return
+    }
     if (!membership) {
+      writeSnapshot(userId, null)
       setApartment(undefined)
       const { data: req } = await supabase
         .from('join_requests')
@@ -138,6 +175,10 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       // New features live in flat_extras; until that table exists this just comes back empty
       supabase.from('flat_extras').select('col, data').eq('flat', aptId),
     ])
+    if (apt.error || members.error || items.error) {
+      setReady(true)
+      return
+    }
     setApartment(apt.data ?? undefined)
     const next = emptyState()
     next.members = (members.data ?? []).map((m) => {
@@ -149,6 +190,9 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     setState(next)
     setRequests((reqs.data ?? []) as Ctx['requests'])
     setReady(true)
+    // Only a complete load is kept; a failed query would otherwise save an empty flat
+    if (apt.data)
+      writeSnapshot(userId, { user: u, apartment: apt.data, state: next, requests: (reqs.data ?? []) as Ctx['requests'] })
   }, [userId])
 
   // Reload on any change in the database, batched
@@ -178,9 +222,12 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       .subscribe()
     const onVisible = () => document.visibilityState === 'visible' && reloadSoon()
     document.addEventListener('visibilitychange', onVisible)
+    // Back from a dead spot: catch up straight away
+    window.addEventListener('online', reloadSoon)
     return () => {
       void supabase.removeChannel(ch)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', reloadSoon)
     }
   }, [userId, load, reloadSoon])
 
@@ -264,6 +311,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
     },
 
     logout() {
+      if (userId) writeSnapshot(userId, null)
       localStorage.removeItem(ME_KEY)
       setUserId(null)
       setState(emptyState())
@@ -276,6 +324,7 @@ export function FlatProvider({ children }: { children: ReactNode }) {
       if (res.missing) return 'Deleting accounts isn’t switched on yet.'
       if (res.error) return res.error.message
       if (!res.data) return 'That PIN doesn’t match.'
+      if (userId) writeSnapshot(userId, null)
       localStorage.removeItem(ME_KEY)
       setUserId(null)
       setState(emptyState())
