@@ -51,6 +51,12 @@ For reactions and edits, also run [`supabase/chat-actions.sql`](supabase/chat-ac
 message's author can edit or delete it, and only flatmates can react (each person removes only their own
 reactions). Until it's run, the chat still works but reactions and edits show a "not switched on" notice.
 
+For photos, run [`supabase/chat-photos.sql`](supabase/chat-photos.sql) once and redeploy `rota-push`. Tap the
+photo button in the typing box to pick from the camera or gallery; the app shrinks each photo to about
+200 KB (a JPEG, at most 1600 px, location data dropped) before uploading it to a private `chat-photos`
+bucket. Only members of the flat can see its photos, tapping one opens it full-screen, and deleting the
+message deletes the photo too. Videos aren't supported.
+
 ## Flat info board
 
 The House tab has a **Flat info** card: the Wi‑Fi (password hidden until you tap it, with a copy button),
@@ -71,7 +77,7 @@ so the database accepts these entries.
 
 Every UI component comes from [21st.dev](https://21st.dev):
 Bottom Nav Bar, Onboarding Welcome Screen, Onboarding Form,
-Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, Scroll Area 6 chat messages (with the shadcn Scroll Area), and the shadcn/ui button, input, label, card, checkbox, switch,
+Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, Scroll Area 6 chat messages (with the shadcn Scroll Area), Image Preview (Spectrum UI) for chat photos, and the shadcn/ui button, input, label, card, checkbox, switch,
 badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
 ## Brand

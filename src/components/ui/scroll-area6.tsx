@@ -19,6 +19,8 @@ export type ListMessage = {
   createdAt: string;
   edited: boolean;
   pending?: boolean;
+  /** Has a photo attached */
+  hasPhoto?: boolean;
 };
 
 export type ListPerson = { name: string; color: string; avatarUrl: string | null };
@@ -35,6 +37,8 @@ type MessageListProps = {
   onOpenActions: (message: ListMessage) => void;
   /** Shown instead of messages (loading, empty, not switched on) */
   placeholder?: ReactNode;
+  /** Draws a message's photo (a thumbnail that opens full-screen) */
+  renderPhoto?: (message: ListMessage) => ReactNode;
   /** Briefly shows a faint "more options" label next to this message's ⋯ */
   hintId?: string;
   className?: string;
@@ -58,11 +62,14 @@ export default function MessageList({
   onOpenActions,
   placeholder,
   hintId,
+  renderPhoto,
   className,
 }: MessageListProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const press = useRef<number>(undefined);
+  /** The press turned into a hold, so the tap that ends it shouldn't open a photo */
+  const held = useRef(false);
   const lastId = messages.at(-1)?.id;
   const lastMine = messages.at(-1)?.authorId === meId;
 
@@ -95,7 +102,9 @@ export default function MessageList({
 
   const holdStart = (m: ListMessage) => {
     window.clearTimeout(press.current);
+    held.current = false;
     press.current = window.setTimeout(() => {
+      held.current = true;
       navigator.vibrate?.(10);
       onOpenActions(m);
     }, 450);
@@ -127,10 +136,18 @@ export default function MessageList({
                         tabIndex={msg.pending ? -1 : 0}
                         aria-label={`Message from ${isOwn ? "you" : who.name}. Press and hold for options.`}
                         className={cn(
-                          "rounded-2xl px-3 py-2 text-[0.95rem] break-words whitespace-pre-wrap select-none [-webkit-touch-callout:none]",
+                          "rounded-2xl text-[0.95rem] break-words whitespace-pre-wrap select-none [-webkit-touch-callout:none]",
+                          msg.hasPhoto ? "p-1" : "px-3 py-2",
                           isOwn ? "bg-primary text-primary-foreground" : "border bg-background",
                           msg.pending && "opacity-60",
                         )}
+                        onClickCapture={(e) => {
+                          if (held.current) {
+                            held.current = false;
+                            e.stopPropagation();
+                            e.preventDefault();
+                          }
+                        }}
                         onPointerDown={msg.pending ? undefined : () => holdStart(msg)}
                         onPointerUp={holdEnd}
                         onPointerLeave={holdEnd}
@@ -147,8 +164,13 @@ export default function MessageList({
                           }
                         }}
                       >
-                        {msg.body}
-                        {msg.edited && <span className={cn("ml-1.5 text-[0.7rem]", isOwn ? "text-primary-foreground/60" : "text-muted-foreground")}>edited</span>}
+                        {msg.hasPhoto && renderPhoto?.(msg)}
+                        {(msg.body || msg.edited) && (
+                          <div className={cn(msg.hasPhoto && "px-2 pt-1.5 pb-1")}>
+                            {msg.body}
+                            {msg.edited && <span className={cn("ml-1.5 text-[0.7rem]", isOwn ? "text-primary-foreground/60" : "text-muted-foreground")}>edited</span>}
+                          </div>
+                        )}
                       </div>
                       {reactions.length > 0 && (
                         <div className={cn("flex flex-wrap gap-1", isOwn && "justify-end")}>
