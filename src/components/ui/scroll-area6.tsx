@@ -1,8 +1,8 @@
 "use client";
 
 // 21st.dev "Scroll Area 6" chat: only its message section, wired to Rota's flat chat.
-// Each message shows the avatar, the name and time above the bubble, with your own
-// messages on the right. Rota adds day separators, grouping of quick follow-ups,
+// Each group of messages ends with a small row: avatar, name, time and a ⋯ for more
+// options, with your own messages on the right. Rota adds day separators, grouping of quick follow-ups,
 // reactions under the bubble, an "edited" mark, and press-and-hold for actions.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { format, isSameDay, isToday, isYesterday } from "date-fns";
@@ -35,6 +35,8 @@ type MessageListProps = {
   onOpenActions: (message: ListMessage) => void;
   /** Shown instead of messages (loading, empty, not switched on) */
   placeholder?: ReactNode;
+  /** Briefly shows a faint "more options" label next to this message's ⋯ */
+  hintId?: string;
   className?: string;
 };
 
@@ -55,6 +57,7 @@ export default function MessageList({
   onToggleReaction,
   onOpenActions,
   placeholder,
+  hintId,
   className,
 }: MessageListProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -110,6 +113,7 @@ export default function MessageList({
                 const at = new Date(msg.createdAt);
                 const newDay = !prev || !isSameDay(new Date(prev.createdAt), at);
                 const first = !sameGroup(prev, msg);
+                const last = !sameGroup(msg, messages[i + 1]);
                 const isOwn = msg.authorId === meId;
                 const who = person(msg.authorId);
                 const reactions = reactionsFor(msg.id);
@@ -117,86 +121,85 @@ export default function MessageList({
                 return (
                   <div key={msg.id}>
                     {newDay && <p className="py-3 text-center text-xs font-medium text-muted-foreground">{dayLabel(at)}</p>}
-                    <div className={cn("flex gap-3", isOwn ? "flex-row-reverse" : "flex-row", first && !newDay && "pt-3")}>
-                      {first ? (
-                        <Avatar className="h-8 w-8 shrink-0">
-                          {who.avatarUrl && <AvatarImage src={who.avatarUrl} alt={who.name} className="object-cover" />}
-                          <AvatarFallback className="text-xs font-semibold text-white" style={{ background: who.color }}>
-                            {isOwn ? "Y" : who.name.slice(0, 1).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                      ) : (
-                        <span className="w-8 shrink-0" aria-hidden />
-                      )}
-                      <div className={cn("flex max-w-[82%] min-w-0 flex-col gap-1", isOwn ? "items-end" : "items-start")}>
-                        {first && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium">{isOwn ? "You" : who.name}</span>
-                            <span className="text-xs text-muted-foreground">{msg.pending ? "Sending…" : format(at, "HH:mm")}</span>
-                          </div>
+                    <div className={cn("flex max-w-[85%] min-w-0 flex-col gap-1", isOwn ? "ml-auto items-end" : "items-start", first && !newDay && "pt-2")}>
+                      <div
+                        role="button"
+                        tabIndex={msg.pending ? -1 : 0}
+                        aria-label={`Message from ${isOwn ? "you" : who.name}. Press and hold for options.`}
+                        className={cn(
+                          "rounded-2xl px-3 py-2 text-[0.95rem] break-words whitespace-pre-wrap select-none [-webkit-touch-callout:none]",
+                          isOwn ? "bg-primary text-primary-foreground" : "border bg-background",
+                          msg.pending && "opacity-60",
                         )}
-                        <div className={cn("flex max-w-full items-center gap-1", isOwn && "flex-row-reverse")}>
-                        <div
-                          role="button"
-                          tabIndex={msg.pending ? -1 : 0}
-                          aria-label={`Message from ${isOwn ? "you" : who.name}. Press and hold for options.`}
-                          className={cn(
-                            "rounded-2xl px-3 py-2 text-[0.95rem] break-words whitespace-pre-wrap select-none [-webkit-touch-callout:none]",
-                            isOwn ? "bg-primary text-primary-foreground" : "border bg-background",
-                            msg.pending && "opacity-60",
-                          )}
-                          onPointerDown={msg.pending ? undefined : () => holdStart(msg)}
-                          onPointerUp={holdEnd}
-                          onPointerLeave={holdEnd}
-                          onPointerCancel={holdEnd}
-                          onContextMenu={(e) => {
+                        onPointerDown={msg.pending ? undefined : () => holdStart(msg)}
+                        onPointerUp={holdEnd}
+                        onPointerLeave={holdEnd}
+                        onPointerCancel={holdEnd}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          holdEnd();
+                          if (!msg.pending) onOpenActions(msg);
+                        }}
+                        onKeyDown={(e) => {
+                          if ((e.key === "Enter" || e.key === " ") && !msg.pending) {
                             e.preventDefault();
-                            holdEnd();
-                            if (!msg.pending) onOpenActions(msg);
-                          }}
-                          onKeyDown={(e) => {
-                            if ((e.key === "Enter" || e.key === " ") && !msg.pending) {
-                              e.preventDefault();
-                              onOpenActions(msg);
-                            }
-                          }}
-                        >
-                          {msg.body}
-                          {msg.edited && <span className={cn("ml-1.5 text-[0.7rem]", isOwn ? "text-primary-foreground/60" : "text-muted-foreground")}>edited</span>}
-                        </div>
-                        {!msg.pending && (
-                          <button
-                            type="button"
-                            aria-label={isOwn ? "More options: react, copy, edit or delete" : "More options: react or copy"}
-                            onClick={() => onOpenActions(msg)}
-                            className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground active:bg-muted"
-                          >
-                            <MoreHorizontalIcon className="size-4" />
-                          </button>
-                        )}
-                        </div>
-                        {reactions.length > 0 && (
-                          <div className={cn("flex flex-wrap gap-1", isOwn && "justify-end")}>
-                            {reactions.map((r) => (
-                              <button
-                                key={r.emoji}
-                                type="button"
-                                title={r.names.join(", ")}
-                                aria-label={`${r.emoji} ${r.count}${r.mine ? ", including you. Tap to remove yours" : ". Tap to add yours"}`}
-                                aria-pressed={r.mine}
-                                onClick={() => onToggleReaction(msg.id, r.emoji)}
-                                className={cn(
-                                  "flex h-7 items-center gap-1 rounded-full border px-2 text-xs transition-colors",
-                                  r.mine ? "border-[#b79cff] bg-[#efe9ff] text-[#1a1420]" : "bg-background text-muted-foreground",
-                                )}
-                              >
-                                <span className="text-sm leading-none">{r.emoji}</span>
-                                {r.count > 1 && <span className="font-medium">{r.count}</span>}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                            onOpenActions(msg);
+                          }
+                        }}
+                      >
+                        {msg.body}
+                        {msg.edited && <span className={cn("ml-1.5 text-[0.7rem]", isOwn ? "text-primary-foreground/60" : "text-muted-foreground")}>edited</span>}
                       </div>
+                      {reactions.length > 0 && (
+                        <div className={cn("flex flex-wrap gap-1", isOwn && "justify-end")}>
+                          {reactions.map((r) => (
+                            <button
+                              key={r.emoji}
+                              type="button"
+                              title={r.names.join(", ")}
+                              aria-label={`${r.emoji} ${r.count}${r.mine ? ", including you. Tap to remove yours" : ". Tap to add yours"}`}
+                              aria-pressed={r.mine}
+                              onClick={() => onToggleReaction(msg.id, r.emoji)}
+                              className={cn(
+                                "flex h-7 items-center gap-1 rounded-full border px-2 text-xs transition-colors",
+                                r.mine ? "border-[#b79cff] bg-[#efe9ff] text-[#1a1420]" : "bg-background text-muted-foreground",
+                              )}
+                            >
+                              <span className="text-sm leading-none">{r.emoji}</span>
+                              {r.count > 1 && <span className="font-medium">{r.count}</span>}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {last && (
+                        <div className={cn("flex items-center gap-1.5 pb-1 text-xs", isOwn && "flex-row-reverse")}>
+                          <Avatar className="size-5 shrink-0">
+                            {who.avatarUrl && <AvatarImage src={who.avatarUrl} alt="" className="object-cover" />}
+                            <AvatarFallback className="text-[0.6rem] font-semibold text-white" style={{ background: who.color }}>
+                              {who.name.slice(0, 1).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium">{isOwn ? "You" : who.name}</span>
+                          <span className="text-muted-foreground">{msg.pending ? "Sending…" : format(at, "HH:mm")}</span>
+                          {!msg.pending && (
+                            <span className={cn("relative flex items-center", isOwn && "flex-row-reverse")}>
+                              <button
+                                type="button"
+                                aria-label={isOwn ? "More options: react, copy, edit or delete" : "More options: react or copy"}
+                                onClick={() => onOpenActions(msg)}
+                                className="-my-1 grid size-6 place-items-center rounded-full text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:bg-muted"
+                              >
+                                <MoreHorizontalIcon className="size-4" />
+                              </button>
+                              {hintId === msg.id && (
+                                <span aria-hidden className="pointer-events-none animate-[rota-hint_5s_ease-in-out_forwards] text-[0.7rem] whitespace-nowrap text-muted-foreground/70 opacity-0">
+                                  more options
+                                </span>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

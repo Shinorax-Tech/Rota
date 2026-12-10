@@ -40,7 +40,7 @@ another admin: `insert into platform_admins (user_id) select id from users where
 Each flat has one group chat, the **Chat** tab in the bottom bar (its icon shows how many messages
 came in since you last looked). Messages arrive live, and everyone else gets a
 push notification (switch it off under **Flat chat** in the House tab's notification settings). Press and
-hold (or right-click) any message, or tap the ⋯ beside it, to react with an emoji or copy it; on your own messages you can also
+hold (or right-click) any message, or tap the ⋯ next to the name and time under it, to react with an emoji or copy it; on your own messages you can also
 edit or delete. Edits show an "edited" mark, and edits and reactions update live for everyone.
 
 Run [`supabase/chat.sql`](supabase/chat.sql) once in the SQL Editor (after `lockdown.sql`) and redeploy the
