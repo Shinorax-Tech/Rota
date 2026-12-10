@@ -11,7 +11,8 @@ import { useSyncExternalStore } from 'react'
  */
 export type FeedbackPrefs = { haptics: boolean; sound: boolean }
 const KEY = 'rota:feedback'
-const DEFAULTS: FeedbackPrefs = { haptics: true, sound: true }
+// Sound starts off; people switch it on in House if they want the ding
+const DEFAULTS: FeedbackPrefs = { haptics: true, sound: false }
 const listeners = new Set<() => void>()
 
 let cached: FeedbackPrefs | null = null

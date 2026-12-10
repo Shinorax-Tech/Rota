@@ -130,7 +130,7 @@ and notification sheets wait until it's closed, and House → **Show the welcome
 
 ## Sounds and vibration
 
-Ticking off a chore or task gives a short buzz and a soft two-note "ding". Ticking your last job of
+Ticking off a chore or task gives a short buzz, plus a soft two-note "ding" if you switch Sound on (it starts off). Ticking your last job of
 the week gives a slightly bigger one, and crossing off shopping a light tick. House → **Sounds and
 vibration** turns either off for that phone. Android uses the Vibration API. iPhone Safari has none, so
 on iOS 18+ Rota taps a hidden switch-style checkbox, which makes the system tick (older iPhones just

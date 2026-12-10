@@ -207,7 +207,7 @@ export function HouseScreen() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Sounds and vibration</CardTitle>
-          <CardDescription>A little buzz and a soft ding when you tick a chore off. Just for this phone.</CardDescription>
+          <CardDescription>A little buzz when you tick a chore off, and a soft ding if you turn Sound on. Just for this phone.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col divide-y pt-0">
           {(
