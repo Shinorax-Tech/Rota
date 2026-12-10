@@ -6,6 +6,7 @@
 // reactions under the bubble, an "edited" mark, and press-and-hold for actions.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { format, isSameDay, isToday, isYesterday } from "date-fns";
+import { MoreHorizontalIcon } from "lucide-react";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -127,13 +128,14 @@ export default function MessageList({
                       ) : (
                         <span className="w-8 shrink-0" aria-hidden />
                       )}
-                      <div className={cn("flex max-w-[75%] min-w-0 flex-col gap-1", isOwn ? "items-end" : "items-start")}>
+                      <div className={cn("flex max-w-[82%] min-w-0 flex-col gap-1", isOwn ? "items-end" : "items-start")}>
                         {first && (
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-medium">{isOwn ? "You" : who.name}</span>
                             <span className="text-xs text-muted-foreground">{msg.pending ? "Sending…" : format(at, "HH:mm")}</span>
                           </div>
                         )}
+                        <div className={cn("flex max-w-full items-center gap-1", isOwn && "flex-row-reverse")}>
                         <div
                           role="button"
                           tabIndex={msg.pending ? -1 : 0}
@@ -161,6 +163,17 @@ export default function MessageList({
                         >
                           {msg.body}
                           {msg.edited && <span className={cn("ml-1.5 text-[0.7rem]", isOwn ? "text-primary-foreground/60" : "text-muted-foreground")}>edited</span>}
+                        </div>
+                        {!msg.pending && (
+                          <button
+                            type="button"
+                            aria-label={isOwn ? "More options: react, copy, edit or delete" : "More options: react or copy"}
+                            onClick={() => onOpenActions(msg)}
+                            className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground active:bg-muted"
+                          >
+                            <MoreHorizontalIcon className="size-4" />
+                          </button>
+                        )}
                         </div>
                         {reactions.length > 0 && (
                           <div className={cn("flex flex-wrap gap-1", isOwn && "justify-end")}>
