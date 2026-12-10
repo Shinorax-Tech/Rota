@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Download, LogOut, Moon, Share2, ShieldCheck, Smartphone, Sun, X } from 'lucide-react'
+import { Check, Copy, Download, LogOut, Moon, Share2, ShieldCheck, Smartphone, Sparkles, Sun, X } from 'lucide-react'
 import { AvatarUpload } from '@/components/avatar-upload'
 import { FlatInfoBoard } from '@/components/app/flat-info'
 import { useInstall } from '@/components/app/install-prompt'
@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useTheme } from '@/lib/theme'
 import { useFlat } from '@/lib/store'
+import { replayTour } from '@/lib/tour'
 import { avatarAdapter, supabase } from '@/lib/supabase'
 
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
@@ -270,6 +271,10 @@ export function HouseScreen() {
           <Download className="mr-2 size-4" /> Add Rota to your home screen
         </Button>
       )}
+
+      <Button variant="outline" size="lg" onClick={replayTour}>
+        <Sparkles className="mr-2 size-4" /> Show the welcome tour again
+      </Button>
 
       {platformAdmin && (
         <Button variant="outline" size="lg" asChild>

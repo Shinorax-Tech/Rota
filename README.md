@@ -119,3 +119,11 @@ production builds (`npm run build`, then `npm run preview` to try it locally).
 Rota follows the phone's light or dark setting, and House → **Appearance** can pin it to Light or Dark
 (saved per phone). `public/theme.js` sets the theme before the first paint, so there's no white flash,
 and also colours the phone's status bar to match. The dark palette lives under `.dark` in `src/index.css`.
+
+## Welcome tour
+
+The first time someone opens the flat on a phone, a three-screen tour explains the Week tab, how chores
+take turns (swaps and Away), and the Chat, Shopping and Money tabs. It's the 21st Onboarding Dialog
+(swipe or tap Next, Skip closes it) with little pictures drawn from Rota's own cards and the flat's real
+names. It shows once per account on each phone (`rota:tour-seen:<user id>` in local storage). The install
+and notification sheets wait until it's closed, and House → **Show the welcome tour again** replays it.

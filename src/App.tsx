@@ -9,6 +9,7 @@ import { FullPageLoading } from '@/components/app/full-page-loading'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { Badge } from '@/components/ui/badge'
 import { ChatProvider, useChat } from '@/lib/chat'
+import { setTourShowing } from '@/lib/tour'
 import { ErrorBoundary } from '@/components/app/error-boundary'
 import { setErrorContext } from '@/lib/errors'
 
@@ -22,6 +23,7 @@ const HouseScreen = lazy(() => import('@/screens/house').then((m) => ({ default:
 const SignedOut = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.SignedOut })))
 const NoApartment = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.NoApartment })))
 const ChatScreen = lazy(() => import('@/screens/chat').then((m) => ({ default: m.ChatScreen })))
+const WelcomeTour = lazy(() => import('@/components/app/welcome-tour').then((m) => ({ default: m.WelcomeTour })))
 const AdminScreen = lazy(() => import('@/screens/admin').then((m) => ({ default: m.AdminScreen })))
 
 /** rota-task.netlify.app/admin opens the admin portal (the database decides who may use it) */
@@ -86,8 +88,30 @@ function Shell() {
   )
 }
 
+const tourKey = (userId: string) => `rota:tour-seen:${userId}`
+
+/** The welcome tour opens once for each account on a phone, and again from House */
+function useWelcomeTour(userId: string) {
+  const [open, setOpen] = useState(() => !localStorage.getItem(tourKey(userId)))
+  useEffect(() => {
+    setTourShowing(open)
+  }, [open])
+  useEffect(() => {
+    const replay = () => setOpen(true)
+    window.addEventListener('rota:replay-tour', replay)
+    return () => window.removeEventListener('rota:replay-tour', replay)
+  }, [])
+  const done = () => {
+    localStorage.setItem(tourKey(userId), String(Date.now()))
+    setOpen(false)
+  }
+  return { open, done }
+}
+
 function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number) => void; scroller: React.RefObject<HTMLDivElement | null> }) {
   const chat = useChat()
+  const { me } = useFlat()
+  const tour = useWelcomeTour(me!.id)
   const Screen = tabs[tab].screen
   const fallback = (
     <div className="grid min-h-[60svh] place-items-center" aria-label="Loading">
@@ -115,6 +139,11 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
             </ErrorBoundary>
           </main>
         </div>
+      )}
+      {tour.open && (
+        <Suspense fallback={null}>
+          <WelcomeTour open onDone={tour.done} />
+        </Suspense>
       )}
       <RemindersPopup />
       <RotaToaster />
