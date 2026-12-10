@@ -29,14 +29,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { adminActions, kpiMetrics, loadAdmin, type AdminData, type AdminFlat, type AdminUser, type LoadResult } from '@/lib/admin'
 import { useFlat } from '@/lib/store'
+import { ErrorGroups } from './admin-errors'
 import { cn } from '@/lib/utils'
 
 type Tab = 'people' | 'flats' | 'push' | 'errors' | 'activity'
 
-const ago = (iso: string | null | undefined) => (iso ? `${formatDistanceToNowStrict(new Date(iso))} ago` : 'never')
+export const ago = (iso: string | null | undefined) => (iso ? `${formatDistanceToNowStrict(new Date(iso))} ago` : 'never')
 const day = (iso: string) => format(new Date(iso), 'd MMM yyyy')
 const isLocked = (u: AdminUser) => !!u.locked_until && new Date(u.locked_until) > new Date()
-const who = (u?: AdminUser) => (u ? { name: u.display_name, color: u.color, avatarUrl: u.avatar_url } : undefined)
+export const who = (u?: AdminUser) => (u ? { name: u.display_name, color: u.color, avatarUrl: u.avatar_url } : undefined)
 
 const COL_LABEL: Record<string, string> = {
   chores: 'Chore',
@@ -131,7 +132,7 @@ export function AdminScreen() {
   )
 }
 
-type Act = (done: string, change: () => Promise<string | null>) => Promise<string | null>
+export type Act = (done: string, change: () => Promise<string | null>) => Promise<string | null>
 
 function Blocked({ reason, message, onRetry }: { reason: 'forbidden' | 'not-installed' | 'error'; message: string; onRetry: () => void }) {
   return (
@@ -176,12 +177,15 @@ function Portal({
 }) {
   const metrics = useMemo(() => kpiMetrics(data.daily), [data.daily])
   const errors24h = data.errors.filter((e) => Date.now() - new Date(e.at).getTime() < 86400000).length
+  const openErrors = data.errorGroups?.filter((g) => g.open).length
   const pushUsers = new Set(data.push.map((p) => p.user_id)).size
   const totals: Array<{ label: string; value: number; icon: ReactNode; go: Tab; warn?: boolean }> = [
     { label: 'People', value: data.users.length, icon: <Users className="size-4" />, go: 'people' },
     { label: 'Flats', value: data.flats.length, icon: <Home className="size-4" />, go: 'flats' },
     { label: 'With reminders', value: pushUsers, icon: <Bell className="size-4" />, go: 'push' },
-    { label: 'Errors today', value: errors24h, icon: <Bug className="size-4" />, go: 'errors', warn: errors24h > 0 },
+    openErrors === undefined
+      ? { label: 'Errors today', value: errors24h, icon: <Bug className="size-4" />, go: 'errors', warn: errors24h > 0 }
+      : { label: 'Open errors', value: openErrors, icon: <Bug className="size-4" />, go: 'errors', warn: openErrors > 0 },
   ]
 
   return (
@@ -211,7 +215,7 @@ function Portal({
           { value: 'people', label: 'People' },
           { value: 'flats', label: 'Flats' },
           { value: 'push', label: 'Push' },
-          { value: 'errors', label: 'Errors' },
+          { value: 'errors', label: 'Errors', badge: openErrors || undefined },
           { value: 'activity', label: 'Activity' },
         ]}
       />
@@ -219,13 +223,21 @@ function Portal({
       {tab === 'people' && <PeopleList data={data} openUser={openUser} />}
       {tab === 'flats' && <FlatList data={data} openFlat={openFlat} />}
       {tab === 'push' && <PushList data={data} openUser={openUser} act={act} />}
-      {tab === 'errors' && <ErrorList data={data} act={act} />}
+      {tab === 'errors' &&
+        (data.errorGroups ? (
+          <ErrorGroups data={data} groups={data.errorGroups} act={act} />
+        ) : (
+          <>
+            <Empty>Grouped errors, resolving and device details switch on once supabase/error-tracking.sql has been run in the SQL Editor.</Empty>
+            <ErrorList data={data} act={act} />
+          </>
+        ))}
       {tab === 'activity' && <ActivityList data={data} openFlat={openFlat} />}
     </>
   )
 }
 
-function Empty({ children }: { children: ReactNode }) {
+export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-3xl border border-dashed p-8 text-center text-sm text-muted-foreground">{children}</p>
 }
 
@@ -437,7 +449,7 @@ function ActivityList({ data, openFlat }: { data: AdminData; openFlat: (id: stri
 }
 
 /** Alert dialog around any button; optional "type X to confirm" */
-function Confirm({
+export function Confirm({
   title,
   description,
   confirm,
@@ -500,7 +512,7 @@ function Confirm({
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5">
       <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>

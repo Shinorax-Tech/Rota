@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Home, ListChecks, MessagesSquare, Repeat, Users, type LucideIcon } from 'lucide-react'
 import { BottomNavBar } from '@/components/ui/bottom-nav-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
@@ -9,6 +9,8 @@ import { FullPageLoading } from '@/components/app/full-page-loading'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { Badge } from '@/components/ui/badge'
 import { ChatProvider, useChat } from '@/lib/chat'
+import { ErrorBoundary } from '@/components/app/error-boundary'
+import { setErrorContext } from '@/lib/errors'
 
 // Each tab (and the sign-up screens) is its own download, fetched the first time it's
 // opened, so the app shell appears quickly
@@ -67,6 +69,10 @@ function Shell() {
     if (want) history.replaceState(null, '', location.pathname)
     return Math.max(0, i)
   })
+  // Errors say which flat and tab they happened in
+  useEffect(() => {
+    setErrorContext({ flat: apartment?.id, tab: onAdminPage() ? 'Admin' : !user ? 'Signed out' : !apartment ? 'No flat' : tabs[tab].label })
+  }, [apartment?.id, user, apartment, tab])
   if (!ready) return <FullPageLoading />
   if (onAdminPage())
     return <Suspense fallback={<FullPageLoading />}>{!user ? <SignedOut /> : <AdminScreen />}</Suspense>
@@ -93,16 +99,20 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
       {tab === CHAT ? (
         // The chat fills the space above the tab bar and scrolls inside itself
         <div className="min-h-0 flex-1 pb-[calc(5.5rem+max(1rem,env(safe-area-inset-bottom)))]">
-          <Suspense fallback={fallback}>
-            <Screen goTo={setTab} />
-          </Suspense>
+          <ErrorBoundary resetKey={tab}>
+            <Suspense fallback={fallback}>
+              <Screen goTo={setTab} />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       ) : (
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
           <main className="mx-auto w-full max-w-xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))]">
-            <Suspense fallback={fallback}>
-              <Screen goTo={setTab} />
-            </Suspense>
+            <ErrorBoundary resetKey={tab}>
+              <Suspense fallback={fallback}>
+                <Screen goTo={setTab} />
+              </Suspense>
+            </ErrorBoundary>
           </main>
         </div>
       )}
@@ -126,10 +136,12 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
 
 export default function App() {
   return (
-    <FlatProvider>
-      <InstallProvider>
-        <Shell />
-      </InstallProvider>
-    </FlatProvider>
+    <ErrorBoundary>
+      <FlatProvider>
+        <InstallProvider>
+          <Shell />
+        </InstallProvider>
+      </FlatProvider>
+    </ErrorBoundary>
   )
 }
