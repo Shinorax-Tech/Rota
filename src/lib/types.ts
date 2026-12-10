@@ -106,7 +106,7 @@ export type Expense = {
 }
 
 /** The kinds of push notification people can switch on and off */
-export type NotifyKind = 'chores' | 'swaps' | 'joins' | 'reactions' | 'shopping' | 'money' | 'members' | 'finished'
+export type NotifyKind = 'chores' | 'swaps' | 'joins' | 'reactions' | 'shopping' | 'money' | 'members' | 'finished' | 'chat'
 
 /** Notification choices per person. id = user id */
 export type NotifyPrefs = { id: string; master: boolean } & Record<NotifyKind, boolean>
@@ -121,6 +121,7 @@ export const DEFAULT_PREFS: Omit<NotifyPrefs, 'id'> = {
   money: true,
   members: true,
   finished: true,
+  chat: true,
 }
 
 export type FlatState = {

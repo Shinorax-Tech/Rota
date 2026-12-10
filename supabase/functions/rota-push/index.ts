@@ -7,6 +7,7 @@
 // POST {"kind":"expense","flat","id"}           a new expense you share, or a payback
 // POST {"kind":"member_joined","flat","user"}   someone joined the house
 // POST {"kind":"finished","flat","user","week"} someone ticked their last job of the week
+// POST {"kind":"chat","flat","id"}              a new message in the flat's group chat
 // It looks everything up itself, so callers can't choose who gets what text.
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -17,7 +18,7 @@ const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-const KINDS = ['chores', 'swaps', 'joins', 'reactions', 'shopping', 'money', 'members', 'finished'] as const
+const KINDS = ['chores', 'swaps', 'joins', 'reactions', 'shopping', 'money', 'members', 'finished', 'chat'] as const
 type Kind = (typeof KINDS)[number]
 type Prefs = { master: boolean } & Record<Kind, boolean>
 const DEFAULT_PREFS = Object.fromEntries([['master', true], ...KINDS.map((k) => [k, true])]) as Prefs
@@ -287,6 +288,23 @@ async function finished(flat: string, user: string, week: string) {
   return tell(flat, others, 'finished', { title: `${nameIn(people, user)} finished their jobs 🎉`, body: `All ${mine} done this week. Send a reaction?`, tag: `done-${user}-${week}`, url: '/?tab=together' })
 }
 
+/** A new group chat message goes to everyone else in the flat. Only fresh messages, so a replayed call can't spam. */
+async function chat(flat: string, id: string) {
+  const { data: m } = await db.from('flat_messages').select('author, body, created_at').eq('flat', flat).eq('id', id).maybeSingle()
+  if (!m || Date.now() - Date.parse(m.created_at) > 2 * 60 * 1000) return 0
+  const [people, { data: apt }] = await Promise.all([membersOf(flat), db.from('apartments').select('name').eq('id', flat).maybeSingle()])
+  if (!m.author || !people.some((p) => p.id === m.author)) return 0
+  const others = people.filter((p) => p.id !== m.author).map((p) => p.id)
+  const text = (m.body as string).replace(/\s+/g, ' ').trim()
+  return tell(flat, others, 'chat', {
+    title: `${nameIn(people, m.author)} · ${apt?.name ?? 'Flat chat'}`,
+    body: text.length > 140 ? `${text.slice(0, 139)}…` : text,
+    // One per message, so each one buzzes (a reused tag would replace the last one silently)
+    tag: `chat-${id}`,
+    url: '/?chat',
+  })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -302,6 +320,7 @@ Deno.serve(async (req) => {
     else if (body.kind === 'reaction' && typeof body.id === 'string') sent = await reaction(body.flat, body.id)
     else if (body.kind === 'shopping' && typeof body.id === 'string') sent = await shopping(body.flat, body.id)
     else if (body.kind === 'expense' && typeof body.id === 'string') sent = await expense(body.flat, body.id)
+    else if (body.kind === 'chat' && typeof body.id === 'string') sent = await chat(body.flat, body.id)
     else if (body.kind === 'member_joined' && typeof body.user === 'string') sent = await memberJoined(body.flat, body.user)
     else if (body.kind === 'finished' && typeof body.user === 'string' && typeof body.week === 'string') sent = await finished(body.flat, body.user, body.week)
     else return new Response('bad request', { status: 400, headers: cors })

@@ -7,6 +7,7 @@ import { RotaToaster } from '@/components/ui/toast1'
 import { FlatProvider, useFlat } from '@/lib/store'
 import { FullPageLoading } from '@/components/app/full-page-loading'
 import { MessageLoading } from '@/components/ui/message-loading'
+import { ChatProvider, useChat } from '@/lib/chat'
 
 // Each tab (and the sign-up screens) is its own download, fetched the first time it's
 // opened, so the app shell appears quickly
@@ -17,6 +18,7 @@ const TogetherScreen = lazy(() => import('@/screens/together').then((m) => ({ de
 const HouseScreen = lazy(() => import('@/screens/house').then((m) => ({ default: m.HouseScreen })))
 const SignedOut = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.SignedOut })))
 const NoApartment = lazy(() => import('@/screens/onboarding').then((m) => ({ default: m.NoApartment })))
+const ChatScreen = lazy(() => import('@/screens/chat').then((m) => ({ default: m.ChatScreen })))
 const AdminScreen = lazy(() => import('@/screens/admin').then((m) => ({ default: m.AdminScreen })))
 
 /** rota-task.netlify.app/admin opens the admin portal (the database decides who may use it) */
@@ -56,7 +58,26 @@ function Shell() {
   if (!user || !apartment)
     return <Suspense fallback={<FullPageLoading />}>{!user ? <SignedOut /> : <NoApartment />}</Suspense>
   if (!me) return <FullPageLoading />
+  return (
+    <ChatProvider>
+      <FlatShell tab={tab} setTab={setTab} scroller={scroller} />
+    </ChatProvider>
+  )
+}
+
+function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number) => void; scroller: React.RefObject<HTMLDivElement | null> }) {
+  const chat = useChat()
   const Screen = tabs[tab].screen
+  // The group chat takes the whole screen; back (or the phone's back button) returns to the tab
+  if (chat.open)
+    return (
+      <div className="relative h-svh overflow-hidden supports-[height:100dvh]:h-dvh">
+        <Suspense fallback={<FullPageLoading />}>
+          <ChatScreen />
+        </Suspense>
+        <RotaToaster />
+      </div>
+    )
   return (
     // The page itself never scrolls: the content scrolls inside a full-height box and the
     // tab bar sits at that box's bottom. iPad Safari can drop position: fixed elements

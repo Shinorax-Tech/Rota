@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeftRight, CalendarCheck, PartyPopper, ShoppingBasket, SmilePlus, UserPlus, Users, Wallet } from 'lucide-react'
+import { ArrowLeftRight, CalendarCheck, MessagesSquare, PartyPopper, ShoppingBasket, SmilePlus, UserPlus, Users, Wallet } from 'lucide-react'
 import { SettingsSwitches, type NotificationSetting, type SettingsValue } from '@/components/settings-switches'
 import { useInstall } from '@/components/app/install-prompt'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
@@ -102,6 +102,7 @@ export function RemindersPopup() {
 
 const ROWS: Array<Omit<NotificationSetting, 'enabled'> & { id: NotifyKind }> = [
   { id: 'chores', title: 'Chore day', description: 'Morning nudge when a chore is yours', icon: CalendarCheck, tint: 'bg-[#fff3c4] text-[#b46a00]' },
+  { id: 'chat', title: 'Flat chat', description: 'New messages in the group chat', icon: MessagesSquare, tint: 'bg-[#e4dcff] text-[#6d4ce0]' },
   { id: 'swaps', title: 'Swap requests', description: 'A flatmate asks you to take theirs', icon: ArrowLeftRight, tint: 'bg-[#ffd6ea] text-[#be185d]' },
   { id: 'finished', title: 'All done', description: 'A flatmate finishes their week’s jobs', icon: PartyPopper, tint: 'bg-[#d5fbea] text-[#0f766e]' },
   { id: 'reactions', title: 'Reactions', description: 'Someone reacts to what you did', icon: SmilePlus, tint: 'bg-[#e4dcff] text-[#6d4ce0]' },
