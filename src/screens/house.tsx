@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Download, LogOut, Share2, ShieldCheck, X } from 'lucide-react'
 import { AvatarUpload } from '@/components/avatar-upload'
+import { FlatInfoBoard } from '@/components/app/flat-info'
 import { useInstall } from '@/components/app/install-prompt'
 import { MemberAvatar } from '@/components/app/member-avatar'
 import { NotificationSettings } from '@/components/app/reminders'
@@ -109,6 +110,8 @@ export function HouseScreen() {
           </CardContent>
         </Card>
       )}
+
+      <FlatInfoBoard />
 
       <div className="blob blob-lavender rounded-[1.75rem] p-5">
         <span className="rounded-full bg-white/60 px-2.5 py-1 text-[11px] font-semibold">Invite flatmates</span>
