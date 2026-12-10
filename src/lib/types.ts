@@ -45,12 +45,27 @@ export type Chore = {
   anchorWeek: string
   /** How often it comes round. Missing means weekly (older chores). */
   repeat?: Repeat
+  /** repeat 'custom': every N days, weeks or months */
+  custom?: CustomRepeat
+  /** repeat 'custom': the date (yyyy-MM-dd) of rotation[0]'s turn; turns are counted from here */
+  anchorDate?: string
   createdAt: number
 }
 
-export type Repeat = 'weekly' | 'fortnightly' | 'monthly'
+export type Repeat = 'weekly' | 'fortnightly' | 'monthly' | 'custom'
 
-/** A recurring chore marked done for one week. id = `${choreId}_${weekKey}` */
+/**
+ * Every 3 days, every 3 weeks on Saturday, on the 1st of every month, every 2 months on the
+ * last day… Weeks use the chore's dueWeekday.
+ */
+export type CustomRepeat = {
+  every: number
+  unit: 'day' | 'week' | 'month'
+  /** unit 'month': day of the month, 1–31 (shorter months use their last day), or 0 for the last day */
+  monthDay?: number
+}
+
+/** A recurring chore marked done for one turn. id = `${choreId}_${weekKey}`; chores that repeat every few days use the day instead of the week */
 export type Completion = {
   id: string
   choreId: string

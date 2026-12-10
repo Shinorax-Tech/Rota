@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, format, startOfISOWeek } from 'date-fns'
+import { addDays, format, parseISO, startOfISOWeek } from 'date-fns'
 import { ArrowDown, ArrowUp, ArrowUpRight, Plus, Repeat } from 'lucide-react'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
 import { MemberAvatar } from '@/components/app/member-avatar'
@@ -9,11 +9,11 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useActions } from '@/lib/actions'
-import { acceptedSwap, activeRotation, assigneeFor, nextDueWeek, REPEAT_LABEL, turnIn, WEEKDAYS, weekKeyOf } from '@/lib/rotation'
+import { acceptedSwap, activeRotation, assigneeForTurn, dayKey, monthDayIn, nextOccurrence, occurrences, repeatShort, repeatText, weekKeyOf } from '@/lib/rotation'
+import { RepeatPicker, type RepeatValue } from '@/components/ui/repeat-picker'
 import { useFlat } from '@/lib/store'
-import type { Chore, Repeat as RepeatKind } from '@/lib/types'
+import type { Chore } from '@/lib/types'
 
 export function ChoresScreen() {
   const { state } = useFlat()
@@ -39,18 +39,20 @@ export function ChoresScreen() {
       <ScreenHeader />
       <div>
         <Headline light="House" bold="chores" />
-        <p className="mt-2 text-sm text-muted-foreground">They come round every week, every 2 weeks or once a month, and move to the next person each time.</p>
+        <p className="mt-2 text-sm text-muted-foreground">They come round every week, every few days or once a month, or however often you set, and move to the next person each time.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         {chores.map((chore, idx) => {
-          const repeat = chore.repeat ?? 'weekly'
-          const dueNow = turnIn(chore, thisWeek) !== null
-          const rotaNow = assigneeFor(chore, state.members, thisWeek)
-          const now = acceptedSwap(state, chore.id, weekKeyOf(thisWeek), rotaNow)?.to ?? rotaNow
-          const nextWeek = nextDueWeek(chore, thisWeek, dueNow)
-          const next = assigneeFor(chore, state.members, nextWeek)
-          const nextDate = format(addDays(nextWeek, chore.dueWeekday - 1), 'd MMM')
+          // "Now" is this week's first turn that isn't ticked yet; "next" is the one after it
+          const current = occurrences(chore, thisWeek).find((o) => !state.completions.some((c) => c.id === `${chore.id}_${o.key}`))
+          const rotaNow = current && assigneeForTurn(chore, state.members, current.turn)
+          const now = current && (acceptedSwap(state, chore.id, current.key, rotaNow)?.to ?? rotaNow)
+          const upcoming = current ? nextOccurrence(chore, thisWeek, current) : nextOccurrence(chore, addDays(thisWeek, 7))
+          const next = upcoming && assigneeForTurn(chore, state.members, upcoming.turn)
+          const nextDate = upcoming ? format(upcoming.date, 'd MMM') : '—'
+          const short = repeatShort(chore)
+          const plainWeekly = !short && (chore.repeat ?? 'weekly') !== 'custom'
           const people = activeRotation(chore, state.members)
           return (
             <button
@@ -60,8 +62,12 @@ export function ChoresScreen() {
             >
               <div className="flex w-full items-start justify-between gap-2">
                 <span className="rounded-full bg-white/60 px-2.5 py-1 text-[11px] font-semibold">
-                  {WEEKDAYS[chore.dueWeekday - 1].slice(0, 3)}
-                  {repeat !== 'weekly' && <span className="font-normal opacity-70"> · {repeat === 'monthly' ? 'Monthly' : '2 wks'}</span>}
+                  {chore.repeat === 'custom' && chore.custom?.unit !== 'week'
+                    ? short
+                    : <>
+                        {format(addDays(thisWeek, chore.dueWeekday - 1), 'EEE')}
+                        {short && <span className="font-normal opacity-70"> · {short}</span>}
+                      </>}
                 </span>
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#17111f] text-white">
                   <ArrowUpRight className="size-4" />
@@ -69,10 +75,10 @@ export function ChoresScreen() {
               </div>
               <p className="mt-3 line-clamp-2 text-lg leading-tight font-semibold">{chore.title}</p>
               <p className="mt-1 text-xs opacity-70">
-                {dueNow ? (
+                {current ? (
                   <>
                     <span className="font-semibold">{name(now)}</span> now, then {name(next)}
-                    {repeat !== 'weekly' && ` on ${nextDate}`}
+                    {!plainWeekly && ` on ${nextDate}`}
                   </>
                 ) : (
                   <>
@@ -119,20 +125,63 @@ function ChoreDrawer({ chore, onClose }: { chore: Chore | null; onClose: () => v
   )
 }
 
+/** The schedule part of a chore as the repeat picker edits it */
+function repeatValueOf(c: Chore): RepeatValue {
+  const custom = c.custom ?? { every: 3, unit: 'day' as const }
+  return {
+    mode: c.repeat ?? 'weekly',
+    weekday: c.dueWeekday,
+    every: custom.every,
+    unit: custom.unit,
+    monthDay: custom.monthDay ?? 1,
+    start: c.repeat === 'custom' && c.anchorDate ? c.anchorDate : dayKey(new Date()),
+  }
+}
+
+const sameSchedule = (a: RepeatValue, b: RepeatValue) =>
+  a.mode === b.mode &&
+  (a.mode !== 'custom' || a.unit === 'day' || a.weekday === b.weekday) &&
+  (a.mode === 'custom' ? a.every === b.every && a.unit === b.unit && (a.unit !== 'month' || a.monthDay === b.monthDay) && (a.unit !== 'day' || a.start === b.start) : a.weekday === b.weekday)
+
+/**
+ * The chore with this schedule and rotation, anchored so the first person in the list has
+ * the next turn. A chore that keeps its schedule keeps its dates; a new or changed schedule
+ * counts from this week (from the chosen start day for every-few-days chores).
+ */
+function withSchedule(initial: Chore, v: RepeatValue, rotation: string[]): Chore {
+  const today = new Date()
+  const thisWeek = startOfISOWeek(today)
+  const base: Chore = {
+    ...initial,
+    rotation,
+    repeat: v.mode,
+    dueWeekday: v.weekday,
+    custom: v.mode === 'custom' ? { every: v.every, unit: v.unit, ...(v.unit === 'month' ? { monthDay: v.monthDay } : {}) } : undefined,
+    anchorDate: undefined,
+  }
+  if (initial.id && sameSchedule(v, repeatValueOf(initial))) {
+    const next = nextOccurrence(initial, today)
+    if (next) return { ...base, anchorWeek: weekKeyOf(next.date), ...(v.mode === 'custom' ? { anchorDate: dayKey(next.date) } : {}) }
+  }
+  if (v.mode !== 'custom') return { ...base, anchorWeek: weekKeyOf(thisWeek) }
+  const anchor =
+    v.unit === 'day' ? parseISO(v.start) : v.unit === 'week' ? addDays(thisWeek, v.weekday - 1) : monthDayIn(today.getFullYear(), today.getMonth(), v.monthDay)
+  return { ...base, anchorWeek: weekKeyOf(anchor), anchorDate: dayKey(anchor) }
+}
+
 function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }) {
   const { state } = useFlat()
   const { saveChore, deleteChore, newId } = useActions()
-  const thisWeek = startOfISOWeek(new Date())
   // Show the rotation starting from whoever has it next (this week for weekly chores), so "top = next turn"
-  const current = assigneeFor(initial, state.members, nextDueWeek(initial, thisWeek))
+  const upcoming = initial.id ? nextOccurrence(initial, new Date()) : undefined
+  const current = upcoming && assigneeForTurn(initial, state.members, upcoming.turn)
   const startAt = Math.max(0, initial.rotation.indexOf(current ?? ''))
   const isMember = (id: string) => state.members.some((m) => m.id === id)
   const ordered = [...initial.rotation.slice(startAt), ...initial.rotation.slice(0, startAt)].filter(isMember)
   const missing = state.members.map((m) => m.id).filter((id) => !ordered.includes(id))
 
   const [title, setTitle] = useState(initial.title)
-  const [day, setDay] = useState(String(initial.dueWeekday))
-  const [repeat, setRepeat] = useState<RepeatKind>(initial.repeat ?? 'weekly')
+  const [schedule, setSchedule] = useState<RepeatValue>(() => repeatValueOf(initial))
   const [order, setOrder] = useState<string[]>([...ordered, ...missing])
   const [included, setIncluded] = useState<Set<string>>(new Set(initial.id ? initial.rotation.filter(isMember) : order))
 
@@ -145,23 +194,22 @@ function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }
 
   const rotation = order.filter((id) => included.has(id))
   const canSave = title.trim() && rotation.length > 0
+  const draft = withSchedule(initial, schedule, rotation)
+
+  // The schedule in words, then who does the next two turns
+  const first = nextOccurrence(draft, new Date())
+  const second = first && nextOccurrence(draft, new Date(), first)
+  const turnText = (o?: ReturnType<typeof nextOccurrence>) => {
+    if (!o) return ''
+    const who = assigneeForTurn(draft, state.members, o.turn)
+    const name = state.members.find((m) => m.id === who)?.name
+    return `${format(o.date, 'EEE d MMM')}${name ? ` (${name})` : ''}`
+  }
+  const summary = `${repeatText(draft)}. ${first ? `Next: ${turnText(first)}${second ? `, then ${turnText(second)}` : ''}.` : ''}`
 
   const save = async () => {
     if (!canSave) return
-    await saveChore({
-      ...initial,
-      id: initial.id || newId(),
-      title: title.trim(),
-      dueWeekday: Number(day),
-      rotation,
-      repeat,
-      // Re-anchor: the first person in the list has the next turn. Keep the dates of a
-      // chore that already came every 2 weeks or monthly; otherwise count from this week.
-      anchorWeek:
-        initial.id && repeat === (initial.repeat ?? 'weekly') && Number(day) === initial.dueWeekday
-          ? weekKeyOf(nextDueWeek(initial, thisWeek))
-          : weekKeyOf(thisWeek),
-    })
+    await saveChore({ ...draft, id: initial.id || newId(), title: title.trim() })
     onClose()
   }
 
@@ -171,42 +219,12 @@ function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }
         <DrawerTitle>{initial.id ? 'Edit chore' : 'New chore'}</DrawerTitle>
         <DrawerDescription>The person at the top does it next. Then it moves down the list each time it comes round.</DrawerDescription>
       </DrawerHeader>
-      <div className="flex flex-col gap-4 px-4">
+      <div className="flex flex-col gap-5 px-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="chore-title">Chore</Label>
           <Input id="chore-title" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Clean the kitchen" className="h-12 text-base" />
         </div>
-        <div className="flex flex-col gap-2">
-          <Label>How often</Label>
-          <Select value={repeat} onValueChange={(v) => setRepeat(v as RepeatKind)}>
-            <SelectTrigger className="h-12 text-base">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(REPEAT_LABEL) as RepeatKind[]).map((k) => (
-                <SelectItem key={k} value={k}>
-                  {REPEAT_LABEL[k]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {repeat === 'monthly' && <p className="text-xs text-muted-foreground">Due on the first {WEEKDAYS[Number(day) - 1]} of each month.</p>}
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label>Due on</Label>
-          <Select value={day} onValueChange={setDay}>
-            <SelectTrigger className="h-12 text-base">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {WEEKDAYS.map((d, i) => (
-                <SelectItem key={d} value={String(i + 1)}>
-                  {d}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <RepeatPicker value={schedule} onChange={setSchedule} summary={summary} />
         <div className="flex flex-col gap-2">
           <Label>Rotation order</Label>
           <ul className="flex flex-col divide-y rounded-lg border">

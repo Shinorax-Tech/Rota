@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { MessageLoading } from '@/components/ui/message-loading'
 import { useActions } from '@/lib/actions'
-import { weekKeyOf, type WeekItem } from '@/lib/rotation'
+import { keyedByDay, weekKeyOf, type WeekItem } from '@/lib/rotation'
 import { useFlat } from '@/lib/store'
-import type { Swap } from '@/lib/types'
+import type { Chore, Swap } from '@/lib/types'
 
 type ChoreItem = Extract<WeekItem, { kind: 'chore' }>
 
@@ -41,7 +41,7 @@ export function SwapInbox() {
             title={`Swap: ${s.choreTitle}`}
             text={
               <>
-                <span className="font-medium text-[#1c1626]">{from?.name ?? 'A flatmate'}</span> asks you to take it {s.weekKey === thisWeek ? 'this week' : `the week of ${parseISO(s.weekKey).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
+                <span className="font-medium text-[#1c1626]">{from?.name ?? 'A flatmate'}</span> asks you to take it {swapWhen(s, thisWeek, state.chores)}
               </>
             }
             meta={`Asked ${formatDistanceToNowStrict(s.createdAt, { addSuffix: true })}`}
@@ -123,7 +123,7 @@ function SwapDrawer({ item, open, onOpenChange, pending }: { item: ChoreItem; op
                 <MessageLoading />
               </div>
             )}
-            {!busy && !pending && others.length === 0 && <p className="py-4 text-sm text-muted-foreground">Nobody else is home this week.</p>}
+            {!busy && !pending && others.length === 0 && <p className="py-4 text-sm text-muted-foreground">Nobody else is doing chores this week.</p>}
             {!busy &&
               !pending &&
               others.map((m) => (
@@ -149,4 +149,12 @@ function SwapDrawer({ item, open, onOpenChange, pending }: { item: ChoreItem; op
       </DrawerContent>
     </Drawer>
   )
+}
+
+/** "this week", "the week of 14 Dec", or "on Sat 12 Dec" for chores that come every few days */
+function swapWhen(s: Swap, thisWeek: string, chores: Chore[]) {
+  const chore = chores.find((c) => c.id === s.choreId)
+  const date = parseISO(s.weekKey)
+  if (chore && keyedByDay(chore)) return `on ${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`
+  return s.weekKey === thisWeek ? 'this week' : `the week of ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
 }
