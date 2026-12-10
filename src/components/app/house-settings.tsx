@@ -168,7 +168,7 @@ function FlatmateDialog({ member, onClose }: { member: Member | 'everyone' | nul
     remove: {
       icon: UserMinus,
       title: `Remove ${m?.name} from ${apartment.name}?`,
-      text: 'They leave the flat and every chore rotation. Everyone else keeps their turns. They can ask to join again.',
+      text: 'They leave the flat and every chore rotation, and their open one-off tasks are shared out between the rest of you. Everyone else keeps their turns. They can ask to join again.',
       label: 'Remove from flat',
       danger: true,
     },
@@ -342,7 +342,7 @@ export function LeaveFlat({ onDone, goTo }: { onDone: () => void; goTo: (panel: 
       </span>
       <h3 className="text-xl font-semibold tracking-tight">Leave {apartment.name}?</h3>
       <p className="text-sm text-muted-foreground">
-        You come off every chore rotation and your open swap requests are cancelled. Your flatmates keep their turns. Your account stays, and you can join this flat or
+        You come off every chore rotation, your open one-off tasks are shared out between your flatmates and your swap requests are cancelled. Your flatmates keep their turns. Your account stays, and you can join this flat or
         another one later.
       </p>
       {error && <p className="text-sm text-destructive">{error}</p>}
