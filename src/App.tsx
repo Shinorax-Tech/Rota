@@ -29,7 +29,7 @@ type Tab = { label: string; icon: LucideIcon; accent: string; screen: React.Comp
 
 // Bead colours alternate the logo's amber and lavender
 const tabs: Tab[] = [
-  { label: 'This week', icon: ListChecks, accent: '#ffc94d', screen: WeekScreen },
+  { label: 'Week', icon: ListChecks, accent: '#ffc94d', screen: WeekScreen },
   { label: 'Calendar', icon: CalendarDays, accent: '#b79cff', screen: CalendarScreen },
   { label: 'Chores', icon: Repeat, accent: '#ffc94d', screen: ChoresScreen },
   { label: 'Chat', icon: MessagesSquare, accent: '#b79cff', screen: ChatScreen },
