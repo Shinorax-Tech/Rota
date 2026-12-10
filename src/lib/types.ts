@@ -105,6 +105,23 @@ export type Expense = {
   addedBy?: string
 }
 
+/** One entry on the flat info board: Wi-Fi, a contact (landlord, Hausmeister…) or a note (quiet hours…) */
+export type InfoItem = {
+  id: string
+  kind: 'wifi' | 'contact' | 'note'
+  /** Wi-Fi: network name. Contact: who they are, like "Landlord". Note: heading, like "Quiet hours". */
+  title: string
+  /** Wi-Fi password, hidden until someone taps to show it */
+  secret?: string
+  name?: string
+  phone?: string
+  email?: string
+  /** Note text */
+  body?: string
+  updatedBy: string
+  updatedAt: number
+}
+
 /** The kinds of push notification people can switch on and off */
 export type NotifyKind = 'chores' | 'swaps' | 'joins' | 'reactions' | 'shopping' | 'money' | 'members' | 'finished'
 
@@ -133,12 +150,13 @@ export type FlatState = {
   shopping: ShoppingItem[]
   expenses: Expense[]
   prefs: NotifyPrefs[]
+  info: InfoItem[]
 }
 
 export type CoreCollection = 'chores' | 'completions' | 'tasks'
-export type ExtraCollection = 'swaps' | 'reactions' | 'shopping' | 'expenses' | 'prefs'
+export type ExtraCollection = 'swaps' | 'reactions' | 'shopping' | 'expenses' | 'prefs' | 'info'
 export type ItemCollection = CoreCollection | ExtraCollection
-export const EXTRA_COLS: ExtraCollection[] = ['swaps', 'reactions', 'shopping', 'expenses', 'prefs']
+export const EXTRA_COLS: ExtraCollection[] = ['swaps', 'reactions', 'shopping', 'expenses', 'prefs', 'info']
 
 export const emptyState = (): FlatState => ({
   members: [],
@@ -150,4 +168,5 @@ export const emptyState = (): FlatState => ({
   shopping: [],
   expenses: [],
   prefs: [],
+  info: [],
 })

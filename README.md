@@ -35,6 +35,14 @@ the server and first check that the signed-in account is in the locked `platform
 page itself grants nothing and no table rules were loosened. Run that file once in the SQL Editor. To add
 another admin: `insert into platform_admins (user_id) select id from users where username = '…';`
 
+## Flat info board
+
+The House tab has a **Flat info** card: the Wi‑Fi (password hidden until you tap it, with a copy button),
+contacts like the landlord and Hausmeister with call and email buttons, and notes such as quiet hours.
+Everyone in the flat can add, edit and delete entries, and only flat members can read them (the same
+rules as shopping and money). Run [`supabase/info-board.sql`](supabase/info-board.sql) once in the SQL Editor
+so the database accepts these entries.
+
 ## How the rotation works
 
 - Each weekly chore has its own order of people. The top person has it this week,
