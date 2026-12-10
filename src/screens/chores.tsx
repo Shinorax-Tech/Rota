@@ -229,7 +229,7 @@ function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }
                   />
                   <MemberAvatar member={m} className="size-8" />
                   <span className={on ? 'flex-1 font-medium' : 'flex-1 text-muted-foreground line-through'}>{m?.name}</span>
-                  {m?.away && <Badge variant="outline">Away</Badge>}
+                  {m?.away && <Badge variant="outline">On a break</Badge>}
                   <Button variant="ghost" size="icon" disabled={i === 0} aria-label="Move up" onClick={() => move(i, -1)}>
                     <ArrowUp className="size-4" />
                   </Button>
@@ -240,7 +240,7 @@ function ChoreForm({ initial, onClose }: { initial: Chore; onClose: () => void }
               )
             })}
           </ul>
-          <p className="text-xs text-muted-foreground">Untick someone to leave them out of this chore. People marked Away in Who’s home are skipped automatically.</p>
+          <p className="text-xs text-muted-foreground">Untick someone to leave them out of this chore. People on a break (switched off in Who’s home) are skipped automatically.</p>
         </div>
       </div>
       <DrawerFooter>

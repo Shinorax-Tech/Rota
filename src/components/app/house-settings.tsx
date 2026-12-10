@@ -8,6 +8,7 @@ import {
   EllipsisVertical,
   House,
   KeyRound,
+  MapPin,
   Moon,
   Share2,
   ShieldCheck,
@@ -47,7 +48,8 @@ import { useFlat } from '@/lib/store'
 import { useFlatPhoto } from '@/lib/photo'
 import { previewFeedback, setFeedbackPrefs, useFeedbackPrefs } from '@/lib/feedback'
 import { avatarAdapter } from '@/lib/supabase'
-import type { Member } from '@/lib/types'
+import { forgetHomeSpot, locationSupported, presenceText, saveHomeSpot, setLocationOn, useLocationPrefs } from '@/lib/presence'
+import type { Member, Presence } from '@/lib/types'
 
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}?join=${id}`
 
@@ -252,8 +254,9 @@ export function WhosHome() {
   if (!apartment) return null
   return (
     <>
+      <YourStatus />
       <Lead>
-        Switch someone to Away and the chores rotate between the rest.
+        The dot shows who’s home right now. It’s just so you know and never changes the chores. Going away for a while? Switch someone off and the chores rotate between the rest until they’re back.
         {isAdmin ? ' Tap the dots next to someone to change admins or remove them. You’ll need your PIN.' : ''}
       </Lead>
       <Card>
@@ -263,13 +266,13 @@ export function WhosHome() {
             const admin = creator || m.role === 'admin'
             return (
               <div key={m.id} className="flex items-center gap-3 py-3">
-                <MemberAvatar member={m} />
+                <MemberAvatar member={m} showPresence />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">
                     {m.name} {m.id === me?.id && <span className="text-sm font-normal text-muted-foreground">(you)</span>}
                   </p>
                   <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    {m.away ? 'Away' : 'Home'}
+                    <span className="truncate">{m.away ? 'On a break from chores' : presenceText(m)}</span>
                     {admin && (
                       <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
                         {creator ? 'Owner' : 'Admin'}
@@ -277,7 +280,7 @@ export function WhosHome() {
                     )}
                   </p>
                 </div>
-                <Switch checked={!m.away} aria-label={`${m.name} is home`} onCheckedChange={(home) => void setAway(m.id, !home)} />
+                <Switch checked={!m.away} aria-label={`${m.name} does chores (off means on a break)`} onCheckedChange={(on) => void setAway(m.id, !on)} />
                 {isAdmin &&
                   (m.id !== me?.id && !creator ? (
                     <Button variant="ghost" size="icon-sm" className="-mr-2" aria-label={`Manage ${m.name}`} onClick={() => setManaging(m)}>
@@ -300,6 +303,80 @@ export function WhosHome() {
       </Card>
       <FlatmateDialog member={managing} onClose={() => setManaging(null)} />
     </>
+  )
+}
+
+/** My own Home / Out, and the optional location check that sets it when Rota opens */
+function YourStatus() {
+  const { me, setPresence } = useFlat()
+  const location = useLocationPrefs()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!me) return null
+  const set = async (s: Presence) => {
+    setError(await setPresence(s))
+  }
+  const saveSpot = async () => {
+    setBusy(true)
+    setError(null)
+    const err = await saveHomeSpot()
+    setBusy(false)
+    if (err) return setError(err)
+    // Saved while at home, so I'm home now
+    setError(await setPresence('home'))
+    infoToast('Home spot saved', 'Rota now checks it each time you open the app.')
+  }
+  return (
+    <Card className="mb-5">
+      <CardContent className="flex flex-col gap-4 py-4">
+        <div className="flex items-center gap-3">
+          <MemberAvatar member={me} showPresence className="size-11" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Your status</p>
+            <p className="text-sm text-muted-foreground">{presenceText(me)}</p>
+          </div>
+        </div>
+        <SegmentedControl<Presence | ''>
+          aria-label="Your status"
+          stretch
+          options={[
+            { value: 'home', label: 'Home' },
+            { value: 'out', label: 'Out' },
+          ]}
+          value={me.presence === 'home' || me.presence === 'out' ? me.presence : ''}
+          onValueChange={(v) => v && void set(v)}
+        />
+        <div className="flex items-start gap-3 border-t pt-4">
+          <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <Label htmlFor="presence-location" className="font-medium">
+              Use my location
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              {location.home
+                ? 'When you open Rota, your phone checks if you’re near home and sets Home or Out. Your location stays on this phone; the others only see Home or Out.'
+                : 'Save your home spot once while you’re in the flat. Then each time you open Rota it sets Home or Out for you. Your location stays on this phone.'}
+            </p>
+          </div>
+          {location.home && <Switch id="presence-location" checked={location.on} onCheckedChange={setLocationOn} />}
+        </div>
+        {!location.home ? (
+          <Button variant="outline" className="h-11" disabled={busy || !locationSupported()} onClick={() => void saveSpot()}>
+            <House className="mr-2 size-4" /> {busy ? 'Finding you…' : 'I’m home: save this spot'}
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            <Button variant="outline" className="h-10 flex-1" disabled={busy} onClick={() => void saveSpot()}>
+              {busy ? 'Finding you…' : 'Save this spot again'}
+            </Button>
+            <Button variant="ghost" className="h-10 text-muted-foreground" onClick={forgetHomeSpot}>
+              Forget it
+            </Button>
+          </div>
+        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
   )
 }
 

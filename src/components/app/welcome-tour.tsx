@@ -46,7 +46,7 @@ function slidesFor(members: Member[], me?: Member): OnboardingSlide[] {
     {
       id: 'turns',
       title: 'Chores take turns',
-      description: 'Each chore moves to the next person every week, so nobody is stuck with the bins. Busy? Ask to swap. Away? Tap your flat’s name, then Who’s home, and the rest cover.',
+      description: 'Each chore moves to the next person every week, so nobody is stuck with the bins. Busy? Ask to swap. Going away? Tap your flat’s name, then Who’s home, and switch yourself off so the rest cover.',
       art: (
         <Art tone="blob-sun">
           <div className="flex items-center justify-center gap-2">

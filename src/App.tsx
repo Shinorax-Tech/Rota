@@ -14,6 +14,7 @@ import { ErrorBoundary } from '@/components/app/error-boundary'
 import { FlatMenu } from '@/components/app/flat-menu'
 import { openFlatMenu } from '@/lib/flat-menu'
 import { setErrorContext } from '@/lib/errors'
+import { useAutoPresence } from '@/lib/presence'
 
 // Each tab (and the sign-up screens) is its own download, fetched the first time it's
 // opened, so the app shell appears quickly
@@ -122,6 +123,8 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
   const chat = useChat()
   const { me } = useFlat()
   const tour = useWelcomeTour(me!.id)
+  // Home / Out from location, for people who switched it on (only ever sends the status)
+  useAutoPresence()
   // Once the app has settled, fetch the other tabs in the background. The service worker keeps
   // them, so every tab still opens offline (not only the ones visited while online).
   useEffect(() => {

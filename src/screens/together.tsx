@@ -126,7 +126,7 @@ function Feed() {
             />
           ))}
         </div>
-        <p className="mt-2 px-1 text-xs text-muted-foreground">Weeks in a row with all your own jobs done. Away weeks don’t break it.</p>
+        <p className="mt-2 px-1 text-xs text-muted-foreground">Weeks in a row with all your own jobs done. Weeks on a break don’t count against it.</p>
       </div>
 
       <div className="rounded-[1.75rem] bg-white p-4 ring-1 ring-border dark:bg-card">

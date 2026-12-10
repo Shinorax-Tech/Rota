@@ -3,6 +3,7 @@ import { addWeeks, isSameWeek, startOfISOWeek } from 'date-fns'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { AddTaskDrawer } from '@/components/app/add-task-drawer'
 import { Headline, ScreenHeader } from '@/components/app/screen-header'
+import { MemberAvatar } from '@/components/app/member-avatar'
 import { TaskRow } from '@/components/app/task-row'
 import { SwapInbox } from '@/components/app/swap'
 import { Badge } from '@/components/ui/badge'
@@ -80,13 +81,12 @@ export function WeekScreen() {
               {doneCount} of {items.length} jobs done
             </p>
           </div>
-          <div className="flex -space-x-2">
+          {/* Who's home: the dot on each face; tap for the list */}
+          <button type="button" className="flex -space-x-2 rounded-full" aria-label="Who’s home" onClick={() => openFlatMenu('people')}>
             {state.members.slice(0, 4).map((m) => (
-              <span key={m.id} className="grid size-9 place-items-center rounded-full text-sm font-semibold text-white ring-2 ring-white/70" style={{ background: m.color }}>
-                {m.avatarUrl ? <img src={m.avatarUrl} alt="" className="size-full rounded-full object-cover" /> : m.name[0]}
-              </span>
+              <MemberAvatar key={m.id} member={m} showPresence className="size-9 rounded-full ring-2 ring-white/70" />
             ))}
-          </div>
+          </button>
         </div>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/50">
           <div className="h-full rounded-full bg-[#17111f] transition-all" style={{ width: `${pct}%` }} />

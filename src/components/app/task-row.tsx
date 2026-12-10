@@ -31,7 +31,7 @@ export function TaskRow({ item, showDay = true }: { item: WeekItem; showDay?: bo
           {showDay && <span aria-hidden>·</span>}
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-full" style={{ background: who?.color ?? '#a3a3a3' }} />
-            {who?.name ?? 'Nobody (everyone away)'}
+            {who?.name ?? 'Nobody (everyone on a break)'}
           </span>
           {swappedFrom && <span>· swapped from {swappedFrom.name}</span>}
           {done && doneBy && doneBy.id !== who?.id && <span>· done by {doneBy.name}</span>}

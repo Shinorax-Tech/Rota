@@ -23,9 +23,16 @@ export type Member = {
   username: string
   avatarUrl: string | null
   color: string
+  /** On a break: the chore rota skips them while this is on */
   away: boolean
   role: 'admin' | 'member'
+  /** Home or out right now, for the others to see. Never changes the rota. */
+  presence?: Presence | null
+  /** When they last set it (ms) */
+  presenceAt?: number
 }
+
+export type Presence = 'home' | 'out' | 'on_way'
 
 export type Chore = {
   id: string
