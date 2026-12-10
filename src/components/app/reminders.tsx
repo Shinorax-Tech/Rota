@@ -6,6 +6,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/compone
 import { VerifyIdentity3 } from '@/components/ui/verify-identity-3'
 import { pushState, resyncPush, turnOffPush, turnOnPush, type PushState } from '@/lib/push'
 import { useFlat } from '@/lib/store'
+import { useTourShowing } from '@/lib/tour'
 import { DEFAULT_PREFS, type NotifyKind, type NotifyPrefs } from '@/lib/types'
 
 /** When we last asked this account; we ask again after a few days, not on every open */
@@ -50,18 +51,19 @@ export function RemindersPopup() {
   const install = useInstall()
   const { user } = useFlat()
   const ASKED_KEY = askedKey(user?.id)
+  const tour = useTourShowing()
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
   useEffect(() => {
-    if (push.state !== 'off' || install.showing) return
+    if (push.state !== 'off' || install.showing || tour) return
     const last = Number(localStorage.getItem(ASKED_KEY) ?? 0)
     if (Date.now() - last < ASK_AGAIN_MS) return
     const t = setTimeout(() => setOpen(true), 1800)
     return () => clearTimeout(t)
-  }, [push.state, install.showing, ASKED_KEY])
+  }, [push.state, install.showing, tour, ASKED_KEY])
 
   const close = () => {
     localStorage.setItem(ASKED_KEY, String(Date.now()))

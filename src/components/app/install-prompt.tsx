@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Download, EllipsisVertical, Plus, Share, Smartphone } from 'lucide-react'
 import { Logo, Wordmark } from '@/components/app/brand'
 import { Button } from '@/components/ui/button'
+import { useTourShowing } from '@/lib/tour'
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 
 /** Chrome/Android's install event (not in the TS DOM types) */
@@ -49,6 +50,8 @@ export const useInstall = () => useContext(Ctx)
 export function InstallProvider({ children }: { children: ReactNode }) {
   const [, rerender] = useState(0)
   const [show, setShow] = useState(false)
+  // Wait until the welcome tour is closed
+  const tour = useTourShowing()
   const [installed, setInstalled] = useState(false)
   const ios = isIOS()
   const standalone = isStandalone()
@@ -68,10 +71,10 @@ export function InstallProvider({ children }: { children: ReactNode }) {
 
   // Each visit: open after a short pause, unless closed earlier in this visit
   useEffect(() => {
-    if (!canInstall || sessionStorage.getItem(DISMISSED)) return
+    if (!canInstall || tour || sessionStorage.getItem(DISMISSED)) return
     const t = setTimeout(() => setShow(true), 1500)
     return () => clearTimeout(t)
-  }, [canInstall])
+  }, [canInstall, tour])
 
   const close = useCallback(() => {
     sessionStorage.setItem(DISMISSED, '1')
