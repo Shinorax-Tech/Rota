@@ -70,8 +70,9 @@ export function SegmentedControl<T extends string>({ value, onValueChange, optio
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "relative h-11 cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors",
-              stretch && "flex-1",
+              "relative h-11 cursor-pointer whitespace-nowrap rounded-full text-sm font-semibold transition-colors",
+              // Stretched options share the row and may shrink below their content, so they never push out of a narrow card
+              stretch ? "min-w-0 flex-1 px-2" : "px-4",
               selected ? "text-background" : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -82,7 +83,7 @@ export function SegmentedControl<T extends string>({ value, onValueChange, optio
                 className="absolute inset-0 rounded-full bg-foreground"
               />
             )}
-            <span className="relative flex items-center justify-center gap-1.5">
+            <span className="relative flex min-w-0 items-center justify-center gap-1.5">
               {option.label}
               {option.badge && (
                 <span className={cn("rounded-full px-1.5 py-px text-[10px] leading-4", selected ? "bg-background/20" : "bg-foreground/10 text-foreground")}>
