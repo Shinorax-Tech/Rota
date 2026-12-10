@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import { CalendarDays, Home, ListChecks, MessagesSquare, Repeat, Users, type LucideIcon } from 'lucide-react'
-import MeniscusTabBar from '@/components/meniscus-liquid-tab-bar'
+import { BottomNavBar } from '@/components/ui/bottom-nav-bar'
 import { InstallProvider } from '@/components/app/install-prompt'
 import { RemindersPopup } from '@/components/app/reminders'
 import { RotaToaster } from '@/components/ui/toast1'
@@ -27,7 +27,7 @@ const onAdminPage = () => location.pathname.replace(/\/+$/, '') === '/admin'
 
 type Tab = { label: string; icon: LucideIcon; accent: string; screen: React.ComponentType<{ goTo: (i: number) => void }> }
 
-// Bead colours alternate the logo's amber and lavender
+// Active pill colours alternate the logo's amber and lavender
 const tabs: Tab[] = [
   { label: 'Week', icon: ListChecks, accent: '#ffc94d', screen: WeekScreen },
   { label: 'Calendar', icon: CalendarDays, accent: '#b79cff', screen: CalendarScreen },
@@ -40,22 +40,19 @@ const CHAT = tabs.findIndex((t) => t.label === 'Chat')
 
 /** The tab bar's items; the Chat icon carries the number of new messages */
 const navItems = (unread: number) =>
-  tabs.map(({ label, icon: Icon, accent }, i) => ({
+  tabs.map(({ label, icon, accent }, i) => ({
     label,
+    icon,
     accent,
-    iconIsElement: true,
-    icon:
+    badge:
       i === CHAT && unread > 0 ? (
-        <span className="relative">
-          <Icon strokeWidth={1.8} />
+        <>
           <Badge className="absolute -top-2 -right-2.5 h-[18px] min-w-[18px] justify-center px-1 text-[0.6rem] leading-none ring-2 ring-white">
             {unread > 99 ? '99+' : unread}
           </Badge>
           <span className="sr-only">, {unread} new</span>
-        </span>
-      ) : (
-        <Icon strokeWidth={1.8} />
-      ),
+        </>
+      ) : undefined,
   }))
 
 function Shell() {
@@ -112,7 +109,7 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
       <RemindersPopup />
       <RotaToaster />
       <div className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
-        <MeniscusTabBar
+        <BottomNavBar
           className="pointer-events-auto"
           items={navItems(chat.unread)}
           value={tab}
@@ -120,9 +117,6 @@ function FlatShell({ tab, setTab, scroller }: { tab: number; setTab: (i: number)
             setTab(i)
             scroller.current?.scrollTo({ top: 0 })
           }}
-          theme="light"
-          height={70}
-          radius={30}
           ariaLabel="Rota sections"
         />
       </div>

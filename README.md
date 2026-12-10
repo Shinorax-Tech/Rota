@@ -65,7 +65,7 @@ so the database accepts these entries.
 ## UI components
 
 Every UI component comes from [21st.dev](https://21st.dev):
-Meniscus Liquid Bottom Navigation Bar (Code and Chill), Onboarding Welcome Screen, Onboarding Form,
+Bottom Nav Bar, Onboarding Welcome Screen, Onboarding Form,
 Message Loading (used for every loading state), Cell-to-Card Calendar Expansion (Cue, cue175), Task Checkbox (Spectrum UI), Avatar Upload with round cropper (uploadcn), Segmented Control (balick), Alert with action (serafimcloud), KPI Stat Card (emiralbayrak038), Item List with Actions (bundui), Alert Dialog (shadcn), Chat (joyco) with its Input Group, and the shadcn/ui button, input, label, card, checkbox, switch,
 badge, avatar, select, drawer, textarea and separator from the 21st registry.
 
