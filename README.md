@@ -114,6 +114,15 @@ node_modules before every build), so nothing goes to an outside service. Photos 
 it makes the private `receipts` bucket, which only the flat can read and add to, and where only the
 uploader can delete a file.
 
+## Deploying the reminder sender (rota-push)
+
+GitHub deploys `supabase/functions/rota-push` for you
+([workflow](.github/workflows/deploy-rota-push.yml)). When a change to that folder lands on `dev`, it goes
+to the rota-dev test database; when it lands on `main`, it goes to production. You can also start it by hand
+under **Actions > Deploy rota-push > Run workflow** (pick the branch). It keeps "Verify JWT" off, as before,
+and doesn't touch the function's secrets. It needs one repository secret, `SUPABASE_ACCESS_TOKEN`
+(a personal access token from supabase.com/dashboard/account/tokens).
+
 ## UI components
 
 Every UI component comes from [21st.dev](https://21st.dev):

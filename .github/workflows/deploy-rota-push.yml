@@ -1,0 +1,48 @@
+# Deploys the reminder sender (Supabase Edge Function "rota-push").
+#   push to main -> production database (otlczjjjxsbllrtvilwl)
+#   push to dev  -> rota-dev test database (wubprpvnoethvzzdrfpv)
+# It only runs when files in supabase/functions/rota-push/ change,
+# or when started by hand from the Actions tab ("Run workflow").
+# Needs one repository secret: SUPABASE_ACCESS_TOKEN.
+# Function secrets (VAPID keys etc.) live in Supabase and are not touched.
+name: Deploy rota-push
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'supabase/functions/rota-push/**'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-rota-push-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref_name == 'main' || github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ github.ref_name == 'main' && 'otlczjjjxsbllrtvilwl' || 'wubprpvnoethvzzdrfpv' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Check the access token is set
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Add the SUPABASE_ACCESS_TOKEN secret in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      # --no-verify-jwt keeps the current setting: the function checks callers itself
+      # (cron header or a flatmate's session token).
+      - name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'rota-dev' }}
+        run: supabase functions deploy rota-push --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
