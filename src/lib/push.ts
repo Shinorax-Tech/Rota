@@ -1,7 +1,9 @@
 import { supabase } from './supabase'
 
-/** Public half of the push key pair (the private half lives only in Supabase) */
-export const VAPID_PUBLIC_KEY = 'BCpiUqBcerqDdQatG8_DnZ8UTcMifH6QmmmcX9voQMAVt-_mc2qYfagrr0yjW_JgkoN0BiroMK2fQLzrnTCzAZg'
+/** Public half of the push key pair (the private half lives only in Supabase).
+ *  The test deploy sets VITE_VAPID_PUBLIC_KEY to its own project's key; production uses the default. */
+export const VAPID_PUBLIC_KEY =
+  import.meta.env.VITE_VAPID_PUBLIC_KEY || 'BCpiUqBcerqDdQatG8_DnZ8UTcMifH6QmmmcX9voQMAVt-_mc2qYfagrr0yjW_JgkoN0BiroMK2fQLzrnTCzAZg'
 
 export type PushEvent =
   | { kind: 'join_request'; id: string }
