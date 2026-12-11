@@ -2,11 +2,12 @@
   command = "npm run build"
   publish = "dist"
 
-# Security headers for every page
+# Security headers for every page. Two Supabase projects are allowed:
+# otlczjjjxsbllrtvilwl = production (main), wubprpvnoethvzzdrfpv = rota-dev test database (dev branch deploy)
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://otlczjjjxsbllrtvilwl.supabase.co; font-src 'self' data:; connect-src 'self' https://otlczjjjxsbllrtvilwl.supabase.co wss://otlczjjjxsbllrtvilwl.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://otlczjjjxsbllrtvilwl.supabase.co https://wubprpvnoethvzzdrfpv.supabase.co; font-src 'self' data:; connect-src 'self' https://otlczjjjxsbllrtvilwl.supabase.co wss://otlczjjjxsbllrtvilwl.supabase.co https://wubprpvnoethvzzdrfpv.supabase.co wss://wubprpvnoethvzzdrfpv.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
