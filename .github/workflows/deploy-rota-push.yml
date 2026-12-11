@@ -42,7 +42,8 @@ jobs:
             exit 1
           fi
 
+      # --yes answers the "deploy?" question, since nobody is at the keyboard in CI.
       # --no-verify-jwt keeps the current setting: the function checks callers itself
       # (cron header or a flatmate's session token).
       - name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'rota-dev' }}
-        run: supabase functions deploy rota-push --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+        run: supabase functions deploy rota-push --remote="$PROJECT_REF" --no-verify-jwt --use-api --yes
