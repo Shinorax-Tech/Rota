@@ -1,0 +1,9 @@
+# Local test instance only. Use escaped newlines in the SPKI PEM for the probe.
+CLERK_ISSUER="https://your-instance.clerk.accounts.dev"
+CLERK_AUDIENCE="rota-probe"
+CLERK_JWKS_URL="https://your-instance.clerk.accounts.dev/.well-known/jwks.json"
+CLERK_JWT_KEY=""
+CLERK_WEBHOOK_SIGNING_SECRET=""
+UNSUBSCRIBE_SIGNING_SECRET="local-dev-unsub-secret-00000000000001"
+ALLOWED_ORIGIN="http://localhost:8787"
+REGISTRATION_OPEN="true"

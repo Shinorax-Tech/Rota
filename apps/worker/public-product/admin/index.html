@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rota · Operator Portal</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 768px; margin: 2rem auto; padding: 0 1rem; color: #1a1625; }
+    .card { border: 1px solid #d9d3e8; border-radius: 12px; padding: 1rem; margin: 1rem 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; }
+    input, button { padding: 0.5rem 0.75rem; font-size: 0.95rem; }
+    input { width: 100%; box-sizing: border-box; margin-bottom: 0.5rem; }
+    button { cursor: pointer; }
+    ul { padding-left: 1.25rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Rota Operator Portal</h1>
+    <p id="status" role="status">Sign in with an MFA-verified platform operator token to load scoped diagnostics.</p>
+    <section class="card">
+      <label for="token">Operator session bearer token (with recent MFA)</label>
+      <input id="token" type="password" autocomplete="off" placeholder="Paste session JWT">
+      <button id="loadBtn" type="button">Load operator summary &amp; cases</button>
+    </section>
+    <section id="summary" class="grid"></section>
+    <section class="card">
+      <h2>Support &amp; privacy cases</h2>
+      <ul id="casesList"></ul>
+    </section>
+    <section class="card">
+      <h2>Client error groups</h2>
+      <ul id="errorsList"></ul>
+    </section>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

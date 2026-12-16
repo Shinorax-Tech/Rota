@@ -1,0 +1,64 @@
+name: Product CI
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'scripts/**'
+      - '.node-version'
+      - '.flutter-version'
+      - '.github/workflows/product-ci.yml'
+permissions:
+  contents: read
+jobs:
+  environment-and-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+      - name: Install worker dependencies
+        working-directory: apps/worker
+        run: npm ci --no-audit --no-fund
+      - name: Environment guard and OpenAPI 3.1 contract check
+        run: |
+          node scripts/check-env-guard.mjs
+          node scripts/generate-api-client.mjs --check
+  worker:
+    needs: environment-and-contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run test:runtime
+      - run: npx --no-install wrangler deploy --config wrangler.product.toml --env staging --dry-run
+      - run: npx --no-install wrangler deploy --config wrangler.product.toml --env production --dry-run
+  client:
+    needs: environment-and-contract
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: '.flutter-version'
+      - name: Check formatting, analysis, tests, and unsigned builds
+        working-directory: apps/client
+        run: |
+          dart format --output=none --set-exit-if-changed lib/main.dart lib/product lib/core/auth test
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          flutter test
+          flutter build apk --debug --target lib/product/main.dart
+          flutter build ios --simulator --debug --target lib/product/main.dart

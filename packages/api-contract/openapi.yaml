@@ -1,0 +1,1921 @@
+openapi: 3.1.0
+info:
+  title: Rota Product API
+  version: 1.0.0
+  description: Versioned contract for the Rota member apps and platform operator portal.
+security:
+  - session: []
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: Service health and environment registration state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                ok: true
+                environment: staging
+                registrationOpen: false
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/config:
+    get:
+      operationId: getAppConfig
+      security: []
+      responses:
+        '200':
+          description: Minimum supported build and maintenance gates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppConfigResponse'
+              example:
+                minSupportedBuild: 1
+                maintenance: false
+                registrationOpen: false
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/me/bootstrap:
+    get:
+      operationId: getMyBootstrap
+      responses:
+        '200':
+          description: Authenticated account identity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootstrapResponse'
+              example:
+                userId: usr_synthetic
+                households: []
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/households:
+    post:
+      operationId: createHousehold
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHouseholdRequest'
+            example: { name: Home, timeZone: UTC }
+      responses:
+        '200':
+          description: Household and owner created, or original result on retry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateHouseholdResponse'
+              example: { householdId: house_synthetic, name: Home, timeZone: UTC }
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/invitations:
+    post:
+      operationId: issueInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueInvitationRequest' }
+      responses:
+        '200':
+          description: Invitation issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/join-requests:
+    post:
+      operationId: requestAdmission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinRequestInput' }
+      responses:
+        '200':
+          description: Request pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/join-requests/list:
+    post:
+      operationId: listJoinRequests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Pending requests available to reviewers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequestsResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/join-requests/approve:
+    post:
+      operationId: approveAdmission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApproveRequestInput' }
+      responses:
+        '200':
+          description: Request approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/join-requests/decline:
+    post:
+      operationId: declineAdmission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApproveRequestInput' }
+      responses:
+        '200':
+          description: Request declined
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/join-requests:
+    get:
+      operationId: listMyJoinRequests
+      responses:
+        '200':
+          description: Join requests submitted by the signed-in applicant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyJoinRequestsResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/join-requests/cancel:
+    post:
+      operationId: cancelJoinRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelJoinRequestInput' }
+      responses:
+        '200':
+          description: Pending join request cancelled by applicant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/invitations/list:
+    post:
+      operationId: listInvitations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Active invitations for a household reviewer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitationsResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/invitations/revoke:
+    post:
+      operationId: revokeInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevokeInvitationInput' }
+      responses:
+        '200':
+          description: Invitation revoked and associated pending requests invalidated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/blocks/list:
+    post:
+      operationId: listBlockedApplicants
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Blocked applicants for a household reviewer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BlockedApplicantsResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/blocks/add:
+    post:
+      operationId: blockApplicant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BlockApplicantInput' }
+      responses:
+        '200':
+          description: Applicant blocked and pending request invalidated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/blocks/lift:
+    post:
+      operationId: unblockApplicant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BlockApplicantInput' }
+      responses:
+        '200':
+          description: Applicant block removed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/overview:
+    post:
+      operationId: getHouseholdOverview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Active household settings, member roster, and pending ownership offer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HouseholdOverviewResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/settings:
+    post:
+      operationId: updateHouseholdSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateHouseholdSettingsInput' }
+      responses:
+        '200':
+          description: Updated household settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HouseholdSettingsResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/members/role:
+    post:
+      operationId: setMemberRole
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetMemberRoleInput' }
+      responses:
+        '200':
+          description: Member role updated by owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/members/remove:
+    post:
+      operationId: removeMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberActionInput' }
+      responses:
+        '200':
+          description: Ordinary member removed with immediate loss of access
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/transfers/offer:
+    post:
+      operationId: offerOwnership
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberActionInput' }
+      responses:
+        '200':
+          description: Ownership transfer offered to an active member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OwnershipOfferResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/transfers/cancel:
+    post:
+      operationId: cancelOwnershipOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferActionInput' }
+      responses:
+        '200':
+          description: Ownership transfer offer cancelled by owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/transfers/decline:
+    post:
+      operationId: declineOwnershipOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferActionInput' }
+      responses:
+        '200':
+          description: Ownership transfer offer declined by recipient
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/transfers/accept:
+    post:
+      operationId: acceptOwnershipOffer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferActionInput' }
+      responses:
+        '200':
+          description: Ownership transfer accepted atomically
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/leave:
+    post:
+      operationId: leaveHousehold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Non-owner member left household
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/households/close:
+    post:
+      operationId: closeHousehold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Household closed by owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/work/week:
+    post:
+      operationId: getWeekView
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WeekViewInput' }
+      responses:
+        '200':
+          description: Weekly jobs, overdue items, swaps, and progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeekViewResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/work/calendar:
+    post:
+      operationId: getCalendarView
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalendarViewInput' }
+      responses:
+        '200':
+          description: Monthly jobs and next up for user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarViewResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/chores/list:
+    post:
+      operationId: listChores
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Active recurring chores and breaks
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChoresListResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/chores/create:
+    post:
+      operationId: createChore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateChoreInput' }
+      responses:
+        '200':
+          description: Chore created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateChoreResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/chores/update:
+    post:
+      operationId: updateChore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateChoreInput' }
+      responses:
+        '200':
+          description: Chore updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/chores/archive:
+    post:
+      operationId: archiveChore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArchiveChoreInput' }
+      responses:
+        '200':
+          description: Chore archived
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/tasks/create:
+    post:
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTaskInput' }
+      responses:
+        '200':
+          description: One-off task created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateTaskResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/tasks/update:
+    post:
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTaskInput' }
+      responses:
+        '200':
+          description: One-off task updated or cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/jobs/complete:
+    post:
+      operationId: completeJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobActionInput' }
+      responses:
+        '200':
+          description: Job marked completed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/jobs/reopen:
+    post:
+      operationId: reopenJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobActionInput' }
+      responses:
+        '200':
+          description: Job reopened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/jobs/claim:
+    post:
+      operationId: claimJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobActionInput' }
+      responses:
+        '200':
+          description: Unassigned job claimed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/swaps/request:
+    post:
+      operationId: requestSwap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestSwapInput' }
+      responses:
+        '200':
+          description: Swap requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RequestSwapResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/swaps/resolve:
+    post:
+      operationId: resolveSwap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveSwapInput' }
+      responses:
+        '200':
+          description: Swap resolved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/breaks/set:
+    post:
+      operationId: setMyBreak
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetBreakInput' }
+      responses:
+        '200':
+          description: Break saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SetBreakResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/breaks/end:
+    post:
+      operationId: endMyBreak
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Active break ended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/together/feed:
+    post:
+      operationId: getTogetherFeed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Activity feed, score, and streak
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TogetherFeedResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/together/reactions/toggle:
+    post:
+      operationId: toggleReaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ToggleReactionInput' }
+      responses:
+        '200':
+          description: Reaction toggled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/shopping/list:
+    post:
+      operationId: listShopping
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Active shopping items
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShoppingListResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/shopping/add:
+    post:
+      operationId: addShoppingItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddShoppingInput' }
+      responses:
+        '200':
+          description: Shopping item added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddShoppingResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/shopping/buy:
+    post:
+      operationId: buyShoppingItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShoppingItemActionInput' }
+      responses:
+        '200':
+          description: Shopping item marked bought
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/shopping/clear:
+    post:
+      operationId: clearPurchasedShopping
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClearShoppingInput' }
+      responses:
+        '200':
+          description: Observed purchased items cleared
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClearShoppingResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/info/list:
+    post:
+      operationId: listFlatInfo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Flat info items without Wi-Fi secrets
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FlatInfoListResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/info/save:
+    post:
+      operationId: saveFlatInfo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveFlatInfoInput' }
+      responses:
+        '200':
+          description: Flat info saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaveFlatInfoResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/info/delete:
+    post:
+      operationId: deleteFlatInfo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InfoItemActionInput' }
+      responses:
+        '200':
+          description: Flat info deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/info/reveal:
+    post:
+      operationId: revealWifiSecret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InfoItemActionInput' }
+      responses:
+        '200':
+          description: Explicitly revealed Wi-Fi secret
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevealWifiResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/money/summary:
+    post:
+      operationId: getMoneySummary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Multi-currency balances, suggestions, expenses, and settlements
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneySummaryResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/money/expenses/create:
+    post:
+      operationId: createExpense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateExpenseInput' }
+      responses:
+        '200':
+          description: Expense created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateExpenseResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/money/expenses/update:
+    post:
+      operationId: updateOrVoidExpense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateExpenseInput' }
+      responses:
+        '200':
+          description: Expense corrected or voided
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/money/receipts/upload:
+    post:
+      operationId: uploadReceipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UploadReceiptInput' }
+      responses:
+        '200':
+          description: Receipt attached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadReceiptResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/money/receipts/read:
+    post:
+      operationId: readReceipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadReceiptInput' }
+      responses:
+        '200':
+          description: Private receipt bytes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadReceiptResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/money/settlements/report:
+    post:
+      operationId: reportSettlement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportSettlementInput' }
+      responses:
+        '200':
+          description: External settlement reported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSettlementResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/money/settlements/resolve:
+    post:
+      operationId: resolveSettlement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveSettlementInput' }
+      responses:
+        '200':
+          description: Settlement transitioned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/payment-cases:
+    get:
+      operationId: listPersonalPaymentCases
+      responses:
+        '200':
+          description: Personal outstanding payment cases outside active flats
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonalPaymentCasesResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/payment-cases/act:
+    post:
+      operationId: actOnPersonalPaymentCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonalPaymentCaseActionInput' }
+      responses:
+        '200':
+          description: Personal payment case updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/presence/list:
+    post:
+      operationId: listPresence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Current household member presence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresenceListResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/presence/set:
+    post:
+      operationId: setPresence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetPresenceInput' }
+      responses:
+        '200':
+          description: Presence updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/notifications/preferences/get:
+    post:
+      operationId: getNotificationPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HouseholdInput' }
+      responses:
+        '200':
+          description: Household notification preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPreferencesResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/notifications/preferences/save:
+    post:
+      operationId: saveNotificationPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveNotificationPreferencesInput' }
+      responses:
+        '200':
+          description: Notification preferences saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/devices/register:
+    post:
+      operationId: registerDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterDeviceInput' }
+      responses:
+        '200':
+          description: Device registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/profile:
+    get:
+      operationId: getMyProfile
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfileResponse' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: updateMyProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileInput' }
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/deletion-request:
+    post:
+      operationId: requestAccountDeletion
+      responses:
+        '200':
+          description: Account deletion started or blocked by active memberships
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeletionRequestResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/cases:
+    get:
+      operationId: listMyCases
+      responses:
+        '200':
+          description: User privacy and support cases
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyCasesResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/me/cases/submit:
+    post:
+      operationId: submitCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitCaseInput' }
+      responses:
+        '200':
+          description: Privacy or support case opened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmitCaseResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/errors/report:
+    post:
+      operationId: reportClientError
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientErrorInput' }
+      responses:
+        '200':
+          description: Scrubbed diagnostic recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientErrorResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/cases:
+    get:
+      operationId: getOperatorCases
+      responses:
+        '200':
+          description: Scoped support cases and grouped client errors for MFA-verified operators
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperatorCasesResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/cases/resolve:
+    post:
+      operationId: resolveOperatorItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OperatorResolveInput' }
+      responses:
+        '200':
+          description: Operator resolved case or error group
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdmissionResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/summary:
+    get:
+      operationId: getOperatorSummary
+      security:
+        - session: []
+      responses:
+        '200':
+          description: Scoped platform summary for MFA-verified operators
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorSummaryResponse'
+              example:
+                authorized: true
+                scope: ops:read
+                activeUsers: 0
+                pendingDeliveries: 0
+                auditId: 00000000-0000-4000-8000-000000000001
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/me/email/unsubscribe:
+    post:
+      operationId: unsubscribeEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnsubscribeRequest'
+            example:
+              token: v1.synthetic.signature
+      responses:
+        '200':
+          description: Verified email unsubscribe applied globally
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsubscribeResponse'
+              example:
+                ok: true
+                suppressed: true
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [ok, environment, registrationOpen]
+      properties:
+        ok: { type: boolean }
+        environment: { type: string }
+        registrationOpen: { type: boolean }
+    AppConfigResponse:
+      type: object
+      additionalProperties: false
+      required: [minSupportedBuild, maintenance, registrationOpen]
+      properties:
+        minSupportedBuild: { type: integer }
+        maintenance: { type: boolean }
+        registrationOpen: { type: boolean }
+    IssueInvitationRequest:
+      type: object
+      required: [householdId, token, expiresAt, memberLimit]
+      properties:
+        householdId: { type: string }
+        token: { type: string }
+        expiresAt: { type: integer }
+        memberLimit: { type: integer }
+    JoinRequestInput:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+    HouseholdInput:
+      type: object
+      required: [householdId]
+      properties:
+        householdId: { type: string }
+    ApproveRequestInput:
+      type: object
+      required: [householdId, requestId]
+      properties:
+        householdId: { type: string }
+        requestId: { type: string }
+    AdmissionResult:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+    JoinRequestsResponse:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items:
+            type: object
+            required: [id, applicantId]
+            properties:
+              id: { type: string }
+              applicantId: { type: string }
+    CancelJoinRequestInput:
+      type: object
+      additionalProperties: false
+      required: [requestId]
+      properties:
+        requestId: { type: string }
+    MyJoinRequestsResponse:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items:
+            type: object
+            required: [id, householdId, state, createdAt]
+            properties:
+              id: { type: string }
+              householdId: { type: string }
+              state: { type: string }
+              createdAt: { type: integer }
+              resolvedAt: { type: integer }
+    RevokeInvitationInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, inviteId]
+      properties:
+        householdId: { type: string }
+        inviteId: { type: string }
+    InvitationsResponse:
+      type: object
+      additionalProperties: false
+      required: [invitations]
+      properties:
+        invitations:
+          type: array
+          items:
+            type: object
+            required: [id, kind, createdAt]
+            properties:
+              id: { type: string }
+              kind: { type: string }
+              createdAt: { type: integer }
+              expiresAt: { type: integer }
+    BlockApplicantInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, userId]
+      properties:
+        householdId: { type: string }
+        userId: { type: string }
+    BlockedApplicantsResponse:
+      type: object
+      additionalProperties: false
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [userId, createdAt]
+            properties:
+              userId: { type: string }
+              createdAt: { type: integer }
+    HouseholdOverviewResponse:
+      type: object
+      additionalProperties: false
+      required: [id, name, timeZone, version, role, membershipId, members, ownershipOffers]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        timeZone: { type: string }
+        memberLimit: { type: integer }
+        version: { type: integer }
+        role: { type: string }
+        membershipId: { type: string }
+        members:
+          type: array
+          items:
+            type: object
+            required: [membershipId, userId, role, joinedAt]
+            properties:
+              membershipId: { type: string }
+              userId: { type: string }
+              role: { type: string }
+              joinedAt: { type: integer }
+        ownershipOffers:
+          type: array
+          items:
+            type: object
+            required: [id, fromMembershipId, toMembershipId, createdAt]
+            properties:
+              id: { type: string }
+              fromMembershipId: { type: string }
+              toMembershipId: { type: string }
+              createdAt: { type: integer }
+    UpdateHouseholdSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, name, timeZone, expectedVersion]
+      properties:
+        householdId: { type: string }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        timeZone: { type: string, minLength: 1, maxLength: 100 }
+        expectedVersion: { type: integer }
+    HouseholdSettingsResponse:
+      type: object
+      additionalProperties: false
+      required: [householdId, name, timeZone, version]
+      properties:
+        householdId: { type: string }
+        name: { type: string }
+        timeZone: { type: string }
+        version: { type: integer }
+    SetMemberRoleInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, membershipId, role]
+      properties:
+        householdId: { type: string }
+        membershipId: { type: string }
+        role: { type: string }
+    MemberActionInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, membershipId]
+      properties:
+        householdId: { type: string }
+        membershipId: { type: string }
+    TransferActionInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, offerId]
+      properties:
+        householdId: { type: string }
+        offerId: { type: string }
+    OwnershipOfferResult:
+      type: object
+      additionalProperties: false
+      required: [status, offerId]
+      properties:
+        status: { type: string }
+        offerId: { type: string }
+    CreateHouseholdRequest:
+      type: object
+      additionalProperties: false
+      required: [name, timeZone]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        timeZone: { type: string, minLength: 1, maxLength: 100 }
+    CreateHouseholdResponse:
+      type: object
+      additionalProperties: false
+      required: [householdId, name, timeZone]
+      properties:
+        householdId: { type: string }
+        name: { type: string }
+        timeZone: { type: string }
+    BootstrapResponse:
+      type: object
+      additionalProperties: false
+      required: [userId, households]
+      properties:
+        userId: { type: string }
+        households:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, role]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              role: { type: string }
+    OperatorSummaryResponse:
+      type: object
+      additionalProperties: false
+      required: [authorized, scope, activeUsers, pendingDeliveries, auditId]
+      properties:
+        authorized: { type: boolean }
+        scope: { type: string }
+        activeUsers: { type: integer }
+        pendingDeliveries: { type: integer }
+        auditId: { type: string }
+    UnsubscribeRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token: { type: string, minLength: 10, maxLength: 512 }
+    UnsubscribeResponse:
+      type: object
+      additionalProperties: false
+      required: [ok, suppressed]
+      properties:
+        ok: { type: boolean }
+        suppressed: { type: boolean }
+    WeekViewInput:
+      type: object
+      additionalProperties: false
+      required: [householdId]
+      properties:
+        householdId: { type: string }
+        weekStart: { type: string }
+    WeekViewResponse:
+      type: object
+      additionalProperties: false
+      required: [weekStart, weekEnd, today, timeZone, houseDone, houseTotal, scoreLabel, myDone, myTotal, weekJobs, overdueJobs, pendingSwaps, members, pendingJoinRequests]
+      properties:
+        weekStart: { type: string }
+        weekEnd: { type: string }
+        today: { type: string }
+        timeZone: { type: string }
+        houseDone: { type: integer }
+        houseTotal: { type: integer }
+        scoreLabel: { type: string }
+        myDone: { type: integer }
+        myTotal: { type: integer }
+        weekJobs: { type: array, items: { type: object } }
+        overdueJobs: { type: array, items: { type: object } }
+        pendingSwaps: { type: array, items: { type: object } }
+        members: { type: array, items: { type: object } }
+        pendingJoinRequests: { type: integer }
+    CalendarViewInput:
+      type: object
+      additionalProperties: false
+      required: [householdId]
+      properties:
+        householdId: { type: string }
+        month: { type: string }
+    CalendarViewResponse:
+      type: object
+      additionalProperties: false
+      required: [month, today, timeZone, jobs, nextUp]
+      properties:
+        month: { type: string }
+        today: { type: string }
+        timeZone: { type: string }
+        jobs: { type: array, items: { type: object } }
+        nextUp: { type: array, items: { type: object } }
+    ChoresListResponse:
+      type: object
+      additionalProperties: false
+      required: [chores, breaks]
+      properties:
+        chores: { type: array, items: { type: object } }
+        breaks: { type: array, items: { type: object } }
+    CreateChoreInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, title, scheduleKind, intervalCount, unit, roster]
+      properties:
+        householdId: { type: string }
+        title: { type: string }
+        scheduleKind: { type: string }
+        intervalCount: { type: integer }
+        unit: { type: string }
+        weekday: { type: integer }
+        dayOfMonth: { type: integer }
+        lastDay: { type: boolean }
+        anchorDate: { type: string }
+        roster: { type: array, items: { type: string } }
+        excluded: { type: array, items: { type: string } }
+    CreateChoreResult:
+      type: object
+      additionalProperties: false
+      required: [status, choreId]
+      properties:
+        status: { type: string }
+        choreId: { type: string }
+    UpdateChoreInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, choreId, expectedVersion]
+      properties:
+        householdId: { type: string }
+        choreId: { type: string }
+        expectedVersion: { type: integer }
+        title: { type: string }
+        scheduleKind: { type: string }
+        intervalCount: { type: integer }
+        unit: { type: string }
+        weekday: { type: integer }
+        dayOfMonth: { type: integer }
+        lastDay: { type: boolean }
+        anchorDate: { type: string }
+        roster: { type: array, items: { type: string } }
+        excluded: { type: array, items: { type: string } }
+    ArchiveChoreInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, choreId]
+      properties:
+        householdId: { type: string }
+        choreId: { type: string }
+    CreateTaskInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, title, dueLocal, assigneeUserId]
+      properties:
+        householdId: { type: string }
+        title: { type: string }
+        dueLocal: { type: string }
+        assigneeUserId: { type: string }
+    CreateTaskResult:
+      type: object
+      additionalProperties: false
+      required: [status, jobId]
+      properties:
+        status: { type: string }
+        jobId: { type: string }
+    UpdateTaskInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, jobId, expectedVersion]
+      properties:
+        householdId: { type: string }
+        jobId: { type: string }
+        expectedVersion: { type: integer }
+        title: { type: string }
+        dueLocal: { type: string }
+        assigneeUserId: { type: string }
+        cancel: { type: boolean }
+    JobActionInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, jobId, expectedVersion]
+      properties:
+        householdId: { type: string }
+        jobId: { type: string }
+        expectedVersion: { type: integer }
+    RequestSwapInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, jobId, recipientUserId]
+      properties:
+        householdId: { type: string }
+        jobId: { type: string }
+        recipientUserId: { type: string }
+    RequestSwapResult:
+      type: object
+      additionalProperties: false
+      required: [status, swapId]
+      properties:
+        status: { type: string }
+        swapId: { type: string }
+    ResolveSwapInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, swapId, action]
+      properties:
+        householdId: { type: string }
+        swapId: { type: string }
+        action: { type: string }
+    SetBreakInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, startDate]
+      properties:
+        householdId: { type: string }
+        startDate: { type: string }
+        endDate: { type: string }
+    SetBreakResult:
+      type: object
+      additionalProperties: false
+      required: [status, breakId]
+      properties:
+        status: { type: string }
+        breakId: { type: string }
+    TogetherFeedResponse:
+      type: object
+      additionalProperties: false
+      required: [houseDone, houseTotal, scoreLabel, streakWeeks, events]
+      properties:
+        houseDone: { type: integer }
+        houseTotal: { type: integer }
+        scorePercent: { type: integer }
+        scoreLabel: { type: string }
+        streakWeeks: { type: integer }
+        events: { type: array, items: { type: object } }
+    ToggleReactionInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, eventId, emoji]
+      properties:
+        householdId: { type: string }
+        eventId: { type: string }
+        emoji: { type: string }
+    ShoppingListResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { type: object } }
+    AddShoppingInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, label]
+      properties:
+        householdId: { type: string }
+        label: { type: string }
+    AddShoppingResult:
+      type: object
+      additionalProperties: false
+      required: [status, itemId]
+      properties:
+        status: { type: string }
+        itemId: { type: string }
+    ShoppingItemActionInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, itemId]
+      properties:
+        householdId: { type: string }
+        itemId: { type: string }
+    ClearShoppingInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, itemIds]
+      properties:
+        householdId: { type: string }
+        itemIds: { type: array, items: { type: string } }
+    ClearShoppingResult:
+      type: object
+      additionalProperties: false
+      required: [status, clearedCount]
+      properties:
+        status: { type: string }
+        clearedCount: { type: integer }
+    FlatInfoListResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { type: object } }
+    SaveFlatInfoInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, kind, title]
+      properties:
+        householdId: { type: string }
+        id: { type: string }
+        expectedVersion: { type: integer }
+        kind: { type: string }
+        title: { type: string }
+        body: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        wifiSsid: { type: string }
+        wifiSecret: { type: string }
+    SaveFlatInfoResult:
+      type: object
+      additionalProperties: false
+      required: [status, itemId]
+      properties:
+        status: { type: string }
+        itemId: { type: string }
+    InfoItemActionInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, itemId]
+      properties:
+        householdId: { type: string }
+        itemId: { type: string }
+    RevealWifiResponse:
+      type: object
+      additionalProperties: false
+      required: [wifiSsid, wifiSecret]
+      properties:
+        wifiSsid: { type: string }
+        wifiSecret: { type: string }
+    MoneySummaryResponse:
+      type: object
+      additionalProperties: false
+      required: [myParticipantId, participants, balances, suggestions, expenses, settlements]
+      properties:
+        myParticipantId: { type: string }
+        participants: { type: array, items: { type: object } }
+        balances: { type: array, items: { type: object } }
+        suggestions: { type: array, items: { type: object } }
+        expenses: { type: array, items: { type: object } }
+        settlements: { type: array, items: { type: object } }
+    CreateExpenseInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, description, currency, totalMinor, splitMode, payerUserId, shares]
+      properties:
+        householdId: { type: string }
+        description: { type: string }
+        currency: { type: string }
+        totalMinor: { type: integer }
+        splitMode: { type: string }
+        payerUserId: { type: string }
+        shares: { type: array, items: { type: object } }
+    CreateExpenseResult:
+      type: object
+      additionalProperties: false
+      required: [status, expenseId]
+      properties:
+        status: { type: string }
+        expenseId: { type: string }
+    UpdateExpenseInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, expenseId, expectedVersion, reason]
+      properties:
+        householdId: { type: string }
+        expenseId: { type: string }
+        expectedVersion: { type: integer }
+        reason: { type: string }
+        description: { type: string }
+        totalMinor: { type: integer }
+        voidExpense: { type: boolean }
+    UploadReceiptInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, expenseId, contentType, bytesBase64]
+      properties:
+        householdId: { type: string }
+        expenseId: { type: string }
+        contentType: { type: string }
+        bytesBase64: { type: string }
+    UploadReceiptResult:
+      type: object
+      additionalProperties: false
+      required: [status, fileId, slot]
+      properties:
+        status: { type: string }
+        fileId: { type: string }
+        slot: { type: integer }
+    ReadReceiptInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, fileId]
+      properties:
+        householdId: { type: string }
+        fileId: { type: string }
+    ReadReceiptResponse:
+      type: object
+      additionalProperties: false
+      required: [contentType, bytesBase64]
+      properties:
+        contentType: { type: string }
+        bytesBase64: { type: string }
+    ReportSettlementInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, currency, toParticipantId, amountMinor]
+      properties:
+        householdId: { type: string }
+        currency: { type: string }
+        toParticipantId: { type: string }
+        amountMinor: { type: integer }
+    ReportSettlementResult:
+      type: object
+      additionalProperties: false
+      required: [status, settlementId]
+      properties:
+        status: { type: string }
+        settlementId: { type: string }
+    ResolveSettlementInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, settlementId, action]
+      properties:
+        householdId: { type: string }
+        settlementId: { type: string }
+        action: { type: string }
+    PersonalPaymentCasesResponse:
+      type: object
+      additionalProperties: false
+      required: [cases]
+      properties:
+        cases: { type: array, items: { type: object } }
+    PersonalPaymentCaseActionInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, action]
+      properties:
+        householdId: { type: string }
+        action: { type: string }
+        settlementId: { type: string }
+        currency: { type: string }
+        counterpartyParticipantId: { type: string }
+        amountMinor: { type: integer }
+    PresenceListResponse:
+      type: object
+      additionalProperties: false
+      required: [members]
+      properties:
+        members: { type: array, items: { type: object } }
+    SetPresenceInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, status]
+      properties:
+        householdId: { type: string }
+        status: { type: string }
+        source: { type: string }
+        deviceId: { type: string }
+        sequence: { type: integer }
+    NotificationPreferencesResponse:
+      type: object
+      additionalProperties: false
+      required: [pushEnabled, emailEnabled, categories]
+      properties:
+        pushEnabled: { type: boolean }
+        emailEnabled: { type: boolean }
+        categories: { type: array, items: { type: string } }
+    SaveNotificationPreferencesInput:
+      type: object
+      additionalProperties: false
+      required: [householdId, pushEnabled, emailEnabled, categories]
+      properties:
+        householdId: { type: string }
+        pushEnabled: { type: boolean }
+        emailEnabled: { type: boolean }
+        categories: { type: array, items: { type: string } }
+    RegisterDeviceInput:
+      type: object
+      additionalProperties: false
+      required: [deviceId, platform, pushToken]
+      properties:
+        deviceId: { type: string }
+        platform: { type: string }
+        pushToken: { type: string }
+        activeHouseholdId: { type: string }
+    UserProfileResponse:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName]
+      properties:
+        userId: { type: string }
+        displayName: { type: string }
+    UpdateProfileInput:
+      type: object
+      additionalProperties: false
+      required: [displayName]
+      properties:
+        displayName: { type: string }
+    DeletionRequestResponse:
+      type: object
+      additionalProperties: false
+      required: [status, blockingHouseholds]
+      properties:
+        status: { type: string }
+        blockingHouseholds: { type: array, items: { type: object } }
+    MyCasesResponse:
+      type: object
+      additionalProperties: false
+      required: [cases]
+      properties:
+        cases: { type: array, items: { type: object } }
+    SubmitCaseInput:
+      type: object
+      additionalProperties: false
+      required: [kind, summary]
+      properties:
+        kind: { type: string }
+        summary: { type: string }
+        householdId: { type: string }
+        evidenceRef: { type: string }
+    SubmitCaseResult:
+      type: object
+      additionalProperties: false
+      required: [status, caseId]
+      properties:
+        status: { type: string }
+        caseId: { type: string }
+    ClientErrorInput:
+      type: object
+      additionalProperties: false
+      required: [screen, appVersion, deviceClass, message]
+      properties:
+        screen: { type: string }
+        appVersion: { type: string }
+        deviceClass: { type: string }
+        message: { type: string }
+        householdId: { type: string }
+    ClientErrorResult:
+      type: object
+      additionalProperties: false
+      required: [status, id]
+      properties:
+        status: { type: string }
+        id: { type: string }
+    OperatorCasesResponse:
+      type: object
+      additionalProperties: false
+      required: [cases, errors]
+      properties:
+        cases: { type: array, items: { type: object } }
+        errors: { type: array, items: { type: object } }
+    OperatorResolveInput:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        note: { type: string }
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string }
+            retryAfter: { type: integer }
+  responses:
+    Error:
+      description: Standard error envelope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Authentication required.
+              requestId: 00000000-0000-4000-8000-000000000000

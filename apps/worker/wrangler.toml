@@ -1,0 +1,56 @@
+name = "rota-local-poc"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[assets]
+directory = "./public"
+run_worker_first = ["/api/*", "/webhooks/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rota-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "src/db/migrations"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "rota-local-private"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "FlatRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FlatRoom"]
+
+[triggers]
+crons = ["* * * * *"]
+
+# Select explicitly with --env dev. The default remains local.
+[env.dev]
+name = "rota-dev"
+account_id = "dd7c206db311c92076c3e83ba6f2da0b"
+workers_dev = true
+preview_urls = false
+
+[env.dev.vars]
+ALLOWED_ORIGIN = "https://rota-dev.tlinsy-india.workers.dev"
+CLERK_ISSUER = "https://striking-lioness-885.clerk.accounts.dev"
+CLERK_AUDIENCE = "rota-probe"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "rota-dev"
+database_id = "db0b24f6-3f31-446b-b1e4-7eb3deabbcbc"
+migrations_dir = "src/db/migrations"
+
+[[env.dev.r2_buckets]]
+binding = "FILES"
+bucket_name = "rota-dev"
+
+[[env.dev.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "FlatRoom"

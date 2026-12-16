@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info: {title: Rota mobile probe, version: 0.1.0}
+security: [{session: []}]
+paths:
+  /api/v1/flats/{flat}/notes:
+    parameters:
+      - name: flat
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}
+    get:
+      operationId: listNotes
+      responses:
+        '200':
+          description: Latest twenty synthetic notes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notes]
+                properties:
+                  notes:
+                    type: array
+                    items: {$ref: '#/components/schemas/Note'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createNote
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[a-zA-Z0-9_-]{8,80}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: {type: string, minLength: 1, maxLength: 160}
+      responses:
+        '200':
+          description: Committed or replayed note
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    session: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Note:
+      type: object
+      required: [id, body]
+      properties:
+        id: {type: string, format: uuid}
+        body: {type: string}
+  responses:
+    Error:
+      description: Invalid request, authentication, authorization, conflict or internal error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, requestId]
+                properties:
+                  code: {type: string}
+                  requestId: {type: string}

@@ -17,6 +17,9 @@ dist-ssr
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
+Desktop.ini
+*.iml
 *.suo
 *.ntvs*
 *.njsproj
@@ -30,6 +33,37 @@ supabase/*.secret.sql
 .env
 .env.*
 !.env.example
+!**/.env.local.example
 
-# Receipt reader files, copied from node_modules by scripts/copy-ocr.mjs
-public/ocr
+# Receipt reader files, copied from node_modules by the archived Vite app
+legacy/vite-app/public/ocr
+
+# Native and Worker development
+/.tooling/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+**/google-services.json
+**/GoogleService-Info.plist
+*.p8
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+*.ipa
+key.properties
+clerk.local.json
+.dart_tool/
+apps/client/build/
+apps/client/.flutter-plugins*
+
+# Build and test artifacts
+coverage/
+*.tsbuildinfo
+
+# Local AI / CodeGraph tooling
+.codegraph/
+.claude/
+.codex/hooks.json
+AGENTS.md
